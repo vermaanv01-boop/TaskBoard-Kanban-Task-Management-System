@@ -1,0 +1,433 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { api } from '../api';
+import Column from './Column.jsx';
+import TaskModal from './TaskModal.jsx';
+import ColumnModal from './ColumnModal.jsx';
+import TagManager from './TagManager.jsx';
+import Modal from './Modal.jsx';
+
+const byPosition = (a, b) => a.position - b.position || a.id - b.id;
+
+export default function BoardView({ boardId, onBack }) {
+  const [board, setBoard] = useState(null);
+  const [columns, setColumns] = useState([]);
+  const [tasks, setTasks] = useState([]);
+  const [tags, setTags] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  const [search, setSearch] = useState('');
+  const [priorityFilter, setPriorityFilter] = useState('all');
+  const [tagFilter, setTagFilter] = useState('all');
+
+  const [dragTask, setDragTask] = useState(null);
+  const [taskModal, setTaskModal] = useState(null);
+  const [columnModal, setColumnModal] = useState(null);
+  const [tagManagerOpen, setTagManagerOpen] = useState(false);
+  const [editBoardOpen, setEditBoardOpen] = useState(false);
+  const [boardForm, setBoardForm] = useState({ title: '', description: '' });
+
+  const loadBoard = useCallback(async () => {
+    try {
+      const data = await api.getBoard(boardId);
+      setBoard(data.board);
+      setColumns(data.columns);
+      setTasks(data.tasks);
+      setTags(data.tags);
+      setError('');
+    } catch (err) {
+      setError(err.message);
+    }
+  }, [boardId]);
+
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    api
+      .getBoard(boardId)
+      .then((data) => {
+        if (!active) return;
+        setBoard(data.board);
+        setColumns(data.columns);
+        setTasks(data.tasks);
+        setTags(data.tags);
+        setError('');
+      })
+      .catch((err) => active && setError(err.message))
+      .finally(() => active && setLoading(false));
+    return () => {
+      active = false;
+    };
+  }, [boardId]);
+
+  const orderedTasks = useMemo(() => [...tasks].sort(byPosition), [tasks]);
+
+  const filteredIds = useMemo(() => {
+    const query = search.trim().toLowerCase();
+    const ids = new Set();
+    orderedTasks.forEach((task) => {
+      if (query) {
+        const haystack = `${task.title} ${task.description || ''}`.toLowerCase();
+        if (!haystack.includes(query)) return;
+      }
+      if (priorityFilter !== 'all' && task.priority !== priorityFilter) return;
+      if (tagFilter !== 'all' && !task.tags?.some((tag) => tag.id === Number(tagFilter))) return;
+      ids.add(task.id);
+    });
+    return ids;
+  }, [orderedTasks, search, priorityFilter, tagFilter]);
+
+  const filtersActive =
+    search.trim() !== '' || priorityFilter !== 'all' || tagFilter !== 'all';
+
+  const fullColumnTasks = useCallback(
+    (columnId) => orderedTasks.filter((task) => task.column_id === columnId),
+    [orderedTasks]
+  );
+
+  const moveTask = async (taskId, targetColumnId, targetIndex) => {
+    const task = tasks.find((item) => item.id === taskId);
+    if (!task) return;
+
+    const sourceColumnId = task.column_id;
+    const targetList = tasks
+      .filter((item) => item.column_id === targetColumnId && item.id !== taskId)
+      .sort(byPosition);
+
+    let index = Number(targetIndex);
+    if (sourceColumnId === targetColumnId) {
+      const original = tasks
+        .filter((item) => item.column_id === targetColumnId)
+        .sort(byPosition);
+      const originalIndex = original.findIndex((item) => item.id === taskId);
+      if (originalIndex !== -1 && originalIndex < targetIndex) index -= 1;
+    }
+    index = Math.max(0, Math.min(index, targetList.length));
+
+    const targetIds = targetList.map((item) => item.id);
+    targetIds.splice(index, 0, taskId);
+
+    setTasks((prev) => {
+      const next = prev.map((item) => ({ ...item }));
+      const byId = new Map(next.map((item) => [item.id, item]));
+
+      const moved = byId.get(taskId);
+      if (moved) moved.column_id = targetColumnId;
+
+      targetIds.forEach((id, idx) => {
+        const item = byId.get(id);
+        if (item) item.position = idx;
+      });
+
+      if (sourceColumnId !== targetColumnId) {
+        next
+          .filter((item) => item.column_id === sourceColumnId && item.id !== taskId)
+          .sort(byPosition)
+          .forEach((item, idx) => {
+            item.position = idx;
+          });
+      }
+
+      return next;
+    });
+
+    try {
+      await api.moveTask(taskId, { columnId: targetColumnId, position: index });
+    } catch (err) {
+      setError(err.message);
+      loadBoard();
+    }
+  };
+
+  const handleDragStart = (task) => setDragTask(task);
+  const handleDragEnd = () => setDragTask(null);
+
+  const handleDropAt = (targetTask, after) => {
+    if (!dragTask) return;
+    const columnTasks = fullColumnTasks(targetTask.column_id);
+    let index = columnTasks.findIndex((item) => item.id === targetTask.id);
+    if (index === -1) return;
+    if (after) index += 1;
+    const movingId = dragTask.id;
+    setDragTask(null);
+    if (movingId === targetTask.id) return;
+    moveTask(movingId, targetTask.column_id, index);
+  };
+
+  const handleDropToEnd = (columnId) => {
+    if (!dragTask) return;
+    const count = fullColumnTasks(columnId).length;
+    const movingId = dragTask.id;
+    setDragTask(null);
+    moveTask(movingId, columnId, count);
+  };
+
+  const handleTaskSaved = () => {
+    setTaskModal(null);
+    loadBoard();
+  };
+
+  const handleTaskDeleted = () => {
+    setTaskModal(null);
+    loadBoard();
+  };
+
+  const handleColumnSaved = async (title, column) => {
+    if (column) {
+      await api.updateColumn(boardId, column.id, { title });
+    } else {
+      await api.createColumn(boardId, { title });
+    }
+    setColumnModal(null);
+    await loadBoard();
+  };
+
+  const handleColumnDeleted = async (column) => {
+    await api.deleteColumn(boardId, column.id);
+    setColumnModal(null);
+    await loadBoard();
+  };
+
+  const openEditBoard = () => {
+    setBoardForm({ title: board.title, description: board.description || '' });
+    setEditBoardOpen(true);
+  };
+
+  const handleBoardSave = async (event) => {
+    event?.preventDefault?.();
+    if (!boardForm.title.trim()) return;
+    try {
+      const data = await api.updateBoard(boardId, {
+        title: boardForm.title.trim(),
+        description: boardForm.description.trim(),
+      });
+      setBoard(data.board);
+      setEditBoardOpen(false);
+    } catch (err) {
+      setError(err.message);
+    }
+  };
+
+  const clearFilters = () => {
+    setSearch('');
+    setPriorityFilter('all');
+    setTagFilter('all');
+  };
+
+  if (loading) {
+    return (
+      <main className="page">
+        <div className="empty-state">
+          <div className="spinner" />
+          <p>Loading board…</p>
+        </div>
+      </main>
+    );
+  }
+
+  if (error && !board) {
+    return (
+      <main className="page">
+        <div className="form-error">{error}</div>
+        <button className="btn btn-ghost" onClick={onBack}>
+          ← Back to boards
+        </button>
+      </main>
+    );
+  }
+
+  const firstColumnId = columns[0]?.id;
+
+  return (
+    <main className="board-page">
+      <div className="board-toolbar">
+        <div className="board-heading">
+          <button className="back-btn" onClick={onBack}>
+            ← Boards
+          </button>
+          <div>
+            <div className="board-title-row">
+              <h1>{board?.title}</h1>
+              <button className="icon-btn" title="Edit board" onClick={openEditBoard}>
+                ✎
+              </button>
+            </div>
+            {board?.description && <p className="muted small">{board.description}</p>}
+          </div>
+        </div>
+
+        <div className="toolbar-actions">
+          <div className="search-box">
+            <span aria-hidden="true">⌕</span>
+            <input
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Search tasks…"
+            />
+            {search && (
+              <button className="clear-search" onClick={() => setSearch('')} aria-label="Clear search">
+                ✕
+              </button>
+            )}
+          </div>
+
+          <select
+            className="filter-select"
+            value={priorityFilter}
+            onChange={(event) => setPriorityFilter(event.target.value)}
+            title="Filter by priority"
+          >
+            <option value="all">All priorities</option>
+            <option value="urgent">Urgent</option>
+            <option value="high">High</option>
+            <option value="medium">Medium</option>
+            <option value="low">Low</option>
+          </select>
+
+          <select
+            className="filter-select"
+            value={tagFilter}
+            onChange={(event) => setTagFilter(event.target.value)}
+            title="Filter by label"
+          >
+            <option value="all">All labels</option>
+            {tags.map((tag) => (
+              <option key={tag.id} value={tag.id}>
+                {tag.name}
+              </option>
+            ))}
+          </select>
+
+          <button className="btn btn-ghost" onClick={() => setTagManagerOpen(true)}>
+            Labels
+          </button>
+
+          <button
+            className="btn btn-primary"
+            onClick={() => setTaskModal({ mode: 'create', columnId: firstColumnId })}
+            disabled={!firstColumnId}
+          >
+            + Add task
+          </button>
+        </div>
+      </div>
+
+      {error && <div className="form-error board-error">{error}</div>}
+
+      {filtersActive && (
+        <div className="filter-summary">
+          Showing {filteredIds.size} of {tasks.length} tasks
+          <button className="link-btn" onClick={clearFilters}>
+            Clear filters
+          </button>
+        </div>
+      )}
+
+      <div className="board-scroll">
+        <div className="board-columns-track">
+          {columns.map((column) => {
+            const columnTasks = fullColumnTasks(column.id);
+            const visibleTasks = columnTasks.filter((task) => filteredIds.has(task.id));
+            return (
+              <Column
+                key={column.id}
+                column={column}
+                tasks={columnTasks}
+                visibleTasks={visibleTasks}
+                draggingId={dragTask?.id}
+                onAddTask={(columnId) => setTaskModal({ mode: 'create', columnId })}
+                onEditTask={(task) => setTaskModal({ mode: 'edit', task })}
+                onEditColumn={(col) => setColumnModal({ mode: 'edit', column: col })}
+                onDeleteColumn={(col) => setColumnModal({ mode: 'edit', column: col })}
+                onDragStart={handleDragStart}
+                onDragEnd={handleDragEnd}
+                onDropAt={handleDropAt}
+                onDropToEnd={handleDropToEnd}
+              />
+            );
+          })}
+
+          <button
+            className="column add-column"
+            onClick={() => setColumnModal({ mode: 'create' })}
+          >
+            + Add column
+          </button>
+        </div>
+      </div>
+
+      {taskModal && (
+        <TaskModal
+          mode={taskModal.mode}
+          task={taskModal.task}
+          columns={columns}
+          tags={tags}
+          defaultColumnId={taskModal.columnId}
+          onClose={() => setTaskModal(null)}
+          onSaved={handleTaskSaved}
+          onDeleted={handleTaskDeleted}
+        />
+      )}
+
+      {columnModal && (
+        <ColumnModal
+          mode={columnModal.mode}
+          column={columnModal.column}
+          onClose={() => setColumnModal(null)}
+          onSaved={handleColumnSaved}
+          onDelete={handleColumnDeleted}
+        />
+      )}
+
+      {tagManagerOpen && (
+        <TagManager
+          boardId={boardId}
+          tags={tags}
+          onChanged={loadBoard}
+          onClose={() => setTagManagerOpen(false)}
+        />
+      )}
+
+      {editBoardOpen && (
+        <Modal
+          title="Edit board"
+          onClose={() => setEditBoardOpen(false)}
+          footer={
+            <>
+              <button className="btn btn-ghost" onClick={() => setEditBoardOpen(false)}>
+                Cancel
+              </button>
+              <button className="btn btn-primary" onClick={handleBoardSave}>
+                Save
+              </button>
+            </>
+          }
+        >
+          <form className="form" onSubmit={handleBoardSave}>
+            <label className="field">
+              <span>Board name</span>
+              <input
+                autoFocus
+                value={boardForm.title}
+                onChange={(event) =>
+                  setBoardForm((prev) => ({ ...prev, title: event.target.value }))
+                }
+                required
+              />
+            </label>
+            <label className="field">
+              <span>Description</span>
+              <textarea
+                rows={3}
+                value={boardForm.description}
+                onChange={(event) =>
+                  setBoardForm((prev) => ({ ...prev, description: event.target.value }))
+                }
+              />
+            </label>
+          </form>
+        </Modal>
+      )}
+    </main>
+  );
+}
