@@ -1,0 +1,78 @@
+const TOKEN_KEY = 'taskboard_token';
+
+export function getToken() {
+  return localStorage.getItem(TOKEN_KEY);
+}
+
+export function setToken(token) {
+  if (token) localStorage.setItem(TOKEN_KEY, token);
+  else localStorage.removeItem(TOKEN_KEY);
+}
+
+async function request(path, { method = 'GET', body, auth = true } = {}) {
+  const headers = {};
+  if (body !== undefined) headers['Content-Type'] = 'application/json';
+
+  const token = getToken();
+  if (auth && token) headers.Authorization = `Bearer ${token}`;
+
+  const res = await fetch(`/api${path}`, {
+    method,
+    headers,
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+  });
+
+  if (res.status === 204) return null;
+
+  let data = null;
+  try {
+    data = await res.json();
+  } catch {
+    data = null;
+  }
+
+  if (!res.ok) {
+    const error = new Error(data?.error || `Request failed (${res.status})`);
+    error.status = res.status;
+    throw error;
+  }
+
+  return data;
+}
+
+export const api = {
+  register: (payload) =>
+    request('/auth/register', { method: 'POST', body: payload, auth: false }),
+  login: (payload) =>
+    request('/auth/login', { method: 'POST', body: payload, auth: false }),
+  me: () => request('/auth/me'),
+
+  listBoards: () => request('/boards'),
+  getBoard: (boardId) => request(`/boards/${boardId}`),
+  createBoard: (payload) => request('/boards', { method: 'POST', body: payload }),
+  updateBoard: (boardId, payload) =>
+    request(`/boards/${boardId}`, { method: 'PATCH', body: payload }),
+  deleteBoard: (boardId) =>
+    request(`/boards/${boardId}`, { method: 'DELETE' }),
+
+  createColumn: (boardId, payload) =>
+    request(`/boards/${boardId}/columns`, { method: 'POST', body: payload }),
+  updateColumn: (boardId, columnId, payload) =>
+    request(`/boards/${boardId}/columns/${columnId}`, { method: 'PATCH', body: payload }),
+  deleteColumn: (boardId, columnId) =>
+    request(`/boards/${boardId}/columns/${columnId}`, { method: 'DELETE' }),
+
+  createTag: (boardId, payload) =>
+    request(`/boards/${boardId}/tags`, { method: 'POST', body: payload }),
+  updateTag: (boardId, tagId, payload) =>
+    request(`/boards/${boardId}/tags/${tagId}`, { method: 'PATCH', body: payload }),
+  deleteTag: (boardId, tagId) =>
+    request(`/boards/${boardId}/tags/${tagId}`, { method: 'DELETE' }),
+
+  createTask: (payload) => request('/tasks', { method: 'POST', body: payload }),
+  updateTask: (taskId, payload) =>
+    request(`/tasks/${taskId}`, { method: 'PATCH', body: payload }),
+  moveTask: (taskId, payload) =>
+    request(`/tasks/${taskId}/move`, { method: 'PATCH', body: payload }),
+  deleteTask: (taskId) => request(`/tasks/${taskId}`, { method: 'DELETE' }),
+};
