@@ -1,0 +1,216 @@
+import { useState } from 'react';
+import { api } from '../api';
+import Modal from './Modal.jsx';
+
+const PRIORITIES = [
+  { value: 'low', label: 'Low' },
+  { value: 'medium', label: 'Medium' },
+  { value: 'high', label: 'High' },
+  { value: 'urgent', label: 'Urgent' },
+];
+
+export default function TaskModal({
+  mode,
+  task,
+  columns,
+  tags,
+  defaultColumnId,
+  onClose,
+  onSaved,
+  onDeleted,
+}) {
+  const [form, setForm] = useState(() => ({
+    title: task?.title || '',
+    description: task?.description || '',
+    priority: task?.priority || 'medium',
+    due_date: task?.due_date || '',
+    columnId: task?.column_id || defaultColumnId || columns[0]?.id || '',
+    tagIds: task?.tags?.map((tag) => tag.id) || [],
+  }));
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const [confirmDelete, setConfirmDelete] = useState(false);
+
+  const update = (field) => (event) => {
+    const value = event.target.value;
+    setForm((prev) => ({ ...prev, [field]: value }));
+  };
+
+  const toggleTag = (tagId) => {
+    setForm((prev) => ({
+      ...prev,
+      tagIds: prev.tagIds.includes(tagId)
+        ? prev.tagIds.filter((id) => id !== tagId)
+        : [...prev.tagIds, tagId],
+    }));
+  };
+
+  const handleSubmit = async (event) => {
+    event.preventDefault();
+    if (!form.title.trim()) {
+      setError('Task title is required');
+      return;
+    }
+    setSaving(true);
+    setError('');
+    try {
+      const payload = {
+        title: form.title.trim(),
+        description: form.description.trim(),
+        priority: form.priority,
+        due_date: form.due_date || null,
+        tagIds: form.tagIds,
+      };
+
+      if (mode === 'create') {
+        const data = await api.createTask({ ...payload, columnId: form.columnId });
+        onSaved(data.task, 'create');
+      } else {
+        const data = await api.updateTask(task.id, payload);
+        let savedTask = data.task;
+        if (String(form.columnId) !== String(task.column_id)) {
+          const moved = await api.moveTask(task.id, {
+            columnId: Number(form.columnId),
+            position: 999999,
+          });
+          savedTask = { ...savedTask, ...moved.task };
+        }
+        onSaved(savedTask, 'edit');
+      }
+    } catch (err) {
+      setError(err.message);
+      setSaving(false);
+    }
+  };
+
+  const handleDelete = async () => {
+    setSaving(true);
+    try {
+      await api.deleteTask(task.id);
+      onDeleted(task.id);
+    } catch (err) {
+      setError(err.message);
+      setSaving(false);
+    }
+  };
+
+  const footer = confirmDelete ? (
+    <>
+      <span className="confirm-label">Delete this task?</span>
+      <button className="btn btn-ghost" onClick={() => setConfirmDelete(false)}>
+        Cancel
+      </button>
+      <button className="btn btn-danger" onClick={handleDelete} disabled={saving}>
+        Delete
+      </button>
+    </>
+  ) : (
+    <>
+      {mode === 'edit' && (
+        <button className="btn btn-danger-ghost" onClick={() => setConfirmDelete(true)}>
+          Delete
+        </button>
+      )}
+      <div className="footer-spacer" />
+      <button className="btn btn-ghost" onClick={onClose}>
+        Cancel
+      </button>
+      <button className="btn btn-primary" onClick={handleSubmit} disabled={saving}>
+        {saving ? 'Saving…' : mode === 'create' ? 'Create task' : 'Save changes'}
+      </button>
+    </>
+  );
+
+  return (
+    <Modal
+      title={mode === 'create' ? 'New task' : 'Edit task'}
+      onClose={onClose}
+      footer={footer}
+      size="lg"
+    >
+      <form onSubmit={handleSubmit} className="form">
+        <label className="field">
+          <span>Title</span>
+          <input
+            autoFocus
+            value={form.title}
+            onChange={update('title')}
+            placeholder="What needs to be done?"
+            required
+          />
+        </label>
+
+        <label className="field">
+          <span>Description</span>
+          <textarea
+            value={form.description}
+            onChange={update('description')}
+            placeholder="Add more detail…"
+            rows={4}
+          />
+        </label>
+
+        <div className="field-row">
+          <label className="field">
+            <span>Priority</span>
+            <select value={form.priority} onChange={update('priority')}>
+              {PRIORITIES.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label className="field">
+            <span>Due date</span>
+            <input type="date" value={form.due_date} onChange={update('due_date')} />
+          </label>
+
+          {columns.length > 0 && (
+            <label className="field">
+              <span>Column</span>
+              <select value={form.columnId} onChange={update('columnId')}>
+                {columns.map((column) => (
+                  <option key={column.id} value={column.id}>
+                    {column.title}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+        </div>
+
+        <div className="field">
+          <span>Labels</span>
+          {tags.length === 0 ? (
+            <p className="muted small">No labels yet. Create labels from the board toolbar.</p>
+          ) : (
+            <div className="tag-picker">
+              {tags.map((tag) => {
+                const selected = form.tagIds.includes(tag.id);
+                return (
+                  <button
+                    type="button"
+                    key={tag.id}
+                    className={`tag tag-selectable${selected ? ' selected' : ''}`}
+                    style={{
+                      color: tag.color,
+                      borderColor: `${tag.color}${selected ? '' : '55'}`,
+                      background: selected ? `${tag.color}2e` : `${tag.color}14`,
+                    }}
+                    onClick={() => toggleTag(tag.id)}
+                  >
+                    {tag.name}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        {error && <div className="form-error">{error}</div>}
+      </form>
+    </Modal>
+  );
+}
