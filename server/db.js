@@ -1,0 +1,108 @@
+import Database from 'better-sqlite3';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import fs from 'node:fs';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const dataDir = path.join(__dirname, 'data');
+
+if (!fs.existsSync(dataDir)) {
+  fs.mkdirSync(dataDir, { recursive: true });
+}
+
+const db = new Database(path.join(dataDir, 'taskboard.db'));
+db.pragma('journal_mode = WAL');
+db.pragma('foreign_keys = ON');
+
+db.exec(`
+  CREATE TABLE IF NOT EXISTS users (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    email TEXT NOT NULL UNIQUE,
+    password_hash TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS boards (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    title TEXT NOT NULL,
+    description TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+  );
+
+  CREATE TABLE IF NOT EXISTS columns (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    board_id INTEGER NOT NULL,
+    title TEXT NOT NULL,
+    position INTEGER NOT NULL DEFAULT 0,
+    FOREIGN KEY (board_id) REFERENCES boards(id) ON DELETE CASCADE
+  );
+
+  CREATE TABLE IF NOT EXISTS tags (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    board_id INTEGER NOT NULL,
+    name TEXT NOT NULL,
+    color TEXT NOT NULL DEFAULT '#6366f1',
+    FOREIGN KEY (board_id) REFERENCES boards(id) ON DELETE CASCADE
+  );
+
+  CREATE TABLE IF NOT EXISTS tasks (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    column_id INTEGER NOT NULL,
+    title TEXT NOT NULL,
+    description TEXT,
+    priority TEXT NOT NULL DEFAULT 'medium' CHECK (priority IN ('low','medium','high','urgent')),
+    due_date TEXT,
+    position INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+    FOREIGN KEY (column_id) REFERENCES columns(id) ON DELETE CASCADE
+  );
+
+  CREATE TABLE IF NOT EXISTS task_tags (
+    task_id INTEGER NOT NULL,
+    tag_id INTEGER NOT NULL,
+    PRIMARY KEY (task_id, tag_id),
+    FOREIGN KEY (task_id) REFERENCES tasks(id) ON DELETE CASCADE,
+    FOREIGN KEY (tag_id) REFERENCES tags(id) ON DELETE CASCADE
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_boards_user ON boards(user_id);
+  CREATE INDEX IF NOT EXISTS idx_columns_board ON columns(board_id);
+  CREATE INDEX IF NOT EXISTS idx_tasks_column ON tasks(column_id);
+  CREATE INDEX IF NOT EXISTS idx_tags_board ON tags(board_id);
+`);
+
+export const DEFAULT_COLUMNS = ['Backlog', 'To Do', 'In Progress', 'Done'];
+
+export function createBoardWithDefaults(userId, title, description = '') {
+  const txn = db.transaction(() => {
+    const info = db
+      .prepare('INSERT INTO boards (user_id, title, description) VALUES (?, ?, ?)')
+      .run(userId, title, description);
+    const boardId = info.lastInsertRowid;
+
+    const insertColumn = db.prepare(
+      'INSERT INTO columns (board_id, title, position) VALUES (?, ?, ?)'
+    );
+    DEFAULT_COLUMNS.forEach((name, index) => insertColumn.run(boardId, name, index));
+
+    const insertTag = db.prepare(
+      'INSERT INTO tags (board_id, name, color) VALUES (?, ?, ?)'
+    );
+    [
+      ['Feature', '#6366f1'],
+      ['Bug', '#ef4444'],
+      ['Design', '#ec4899'],
+      ['Docs', '#22c55e'],
+    ].forEach(([name, color]) => insertTag.run(boardId, name, color));
+
+    return boardId;
+  });
+
+  return txn();
+}
+
+export default db;
