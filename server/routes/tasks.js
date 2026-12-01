@@ -1,0 +1,132 @@
+import { Router } from 'express';
+import db from '../db.js';
+import { requireAuth } from '../auth.js';
+import { getColumnForUser, getTaskForUser, getTaskTags } from '../ownership.js';
+
+const router = Router();
+router.use(requireAuth);
+
+const PRIORITIES = ['low', 'medium', 'high', 'urgent'];
+
+function parseTagIds(value) {
+  if (!Array.isArray(value)) return null;
+  return [...new Set(value.map((id) => Number(id)).filter((id) => Number.isInteger(id)))];
+}
+
+function setTaskTags(taskId, tagIds) {
+  if (tagIds === null) return;
+  db.prepare('DELETE FROM task_tags WHERE task_id = ?').run(taskId);
+  const insert = db.prepare('INSERT OR IGNORE INTO task_tags (task_id, tag_id) VALUES (?, ?)');
+  tagIds.forEach((tagId) => insert.run(taskId, tagId));
+}
+
+function taskPayload(taskId) {
+  const task = db.prepare('SELECT * FROM tasks WHERE id = ?').get(taskId);
+  if (!task) return null;
+  return { ...task, tags: getTaskTags(taskId) };
+}
+
+router.post('/', (req, res) => {
+  const column = getColumnForUser(req.body?.columnId, req.user.id);
+  if (!column) return res.status(404).json({ error: 'Column not found' });
+
+  const title = String(req.body?.title || '').trim();
+  if (!title) return res.status(400).json({ error: 'Task title is required' });
+
+  const priority = PRIORITIES.includes(req.body?.priority) ? req.body.priority : 'medium';
+  const description = String(req.body?.description || '').trim();
+  const dueDate = req.body?.due_date ? String(req.body.due_date) : null;
+  const tagIds = parseTagIds(req.body?.tagIds);
+
+  const { next } = db
+    .prepare('SELECT COALESCE(MAX(position), -1) + 1 AS next FROM tasks WHERE column_id = ?')
+    .get(column.id);
+
+  const create = db.transaction(() => {
+    const info = db
+      .prepare(
+        `INSERT INTO tasks (column_id, title, description, priority, due_date, position)
+         VALUES (?, ?, ?, ?, ?, ?)`
+      )
+      .run(column.id, title, description, priority, dueDate, next);
+    setTaskTags(info.lastInsertRowid, tagIds);
+    return info.lastInsertRowid;
+  });
+
+  const taskId = create();
+  res.status(201).json({ task: taskPayload(taskId) });
+});
+
+router.patch('/:taskId', (req, res) => {
+  const task = getTaskForUser(req.params.taskId, req.user.id);
+  if (!task) return res.status(404).json({ error: 'Task not found' });
+
+  const title = req.body?.title !== undefined ? String(req.body.title).trim() : task.title;
+  if (!title) return res.status(400).json({ error: 'Task title is required' });
+
+  const description =
+    req.body?.description !== undefined ? String(req.body.description).trim() : task.description;
+  const priority = PRIORITIES.includes(req.body?.priority)
+    ? req.body.priority
+    : task.priority;
+  const dueDate =
+    req.body?.due_date !== undefined
+      ? req.body.due_date
+        ? String(req.body.due_date)
+        : null
+      : task.due_date;
+  const tagIds = parseTagIds(req.body?.tagIds);
+
+  const update = db.transaction(() => {
+    db.prepare(
+      `UPDATE tasks SET title = ?, description = ?, priority = ?, due_date = ?,
+       updated_at = datetime('now') WHERE id = ?`
+    ).run(title, description, priority, dueDate, task.id);
+    setTaskTags(task.id, tagIds);
+  });
+
+  update();
+  res.json({ task: taskPayload(task.id) });
+});
+
+router.patch('/:taskId/move', (req, res) => {
+  const task = getTaskForUser(req.params.taskId, req.user.id);
+  if (!task) return res.status(404).json({ error: 'Task not found' });
+
+  const targetColumn = getColumnForUser(req.body?.columnId, req.user.id);
+  if (!targetColumn) return res.status(404).json({ error: 'Target column not found' });
+  if (String(targetColumn.board_id) !== String(task.column_id)) {
+    const sourceColumn = getColumnForUser(task.column_id, req.user.id);
+    if (!sourceColumn || String(sourceColumn.board_id) !== String(targetColumn.board_id)) {
+      return res.status(400).json({ error: 'Cannot move a task to another board' });
+    }
+  }
+
+  const siblings = db
+    .prepare('SELECT id FROM tasks WHERE column_id = ? AND id != ? ORDER BY position, id')
+    .all(targetColumn.id, task.id);
+
+  let index = Number.isInteger(req.body?.position) ? Number(req.body.position) : siblings.length;
+  index = Math.max(0, Math.min(index, siblings.length));
+  siblings.splice(index, 0, { id: task.id });
+
+  const reorder = db.transaction(() => {
+    db.prepare('UPDATE tasks SET column_id = ? WHERE id = ?').run(targetColumn.id, task.id);
+    const updatePos = db.prepare(
+      "UPDATE tasks SET position = ?, updated_at = datetime('now') WHERE id = ?"
+    );
+    siblings.forEach((sibling, idx) => updatePos.run(idx, sibling.id));
+  });
+
+  reorder();
+  res.json({ task: taskPayload(task.id) });
+});
+
+router.delete('/:taskId', (req, res) => {
+  const task = getTaskForUser(req.params.taskId, req.user.id);
+  if (!task) return res.status(404).json({ error: 'Task not found' });
+  db.prepare('DELETE FROM tasks WHERE id = ?').run(task.id);
+  res.status(204).end();
+});
+
+export default router;
