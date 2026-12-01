@@ -1,0 +1,186 @@
+import { Router } from 'express';
+import db, { createBoardWithDefaults } from '../db.js';
+import { requireAuth } from '../auth.js';
+import { getBoardForUser, getColumnForUser } from '../ownership.js';
+
+const router = Router();
+router.use(requireAuth);
+
+function boardSummary(board) {
+  const counts = db
+    .prepare(
+      `SELECT c.id AS column_id, c.title, COUNT(t.id) AS task_count
+       FROM columns c LEFT JOIN tasks t ON t.column_id = c.id
+       WHERE c.board_id = ? GROUP BY c.id ORDER BY c.position`
+    )
+    .all(board.id);
+  const total = counts.reduce((sum, c) => sum + c.task_count, 0);
+  return { ...board, columns: counts, taskCount: total };
+}
+
+router.get('/', (req, res) => {
+  const boards = db
+    .prepare('SELECT * FROM boards WHERE user_id = ? ORDER BY created_at DESC')
+    .all(req.user.id);
+  res.json({ boards: boards.map(boardSummary) });
+});
+
+router.post('/', (req, res) => {
+  const title = String(req.body?.title || '').trim();
+  const description = String(req.body?.description || '').trim();
+  if (!title) return res.status(400).json({ error: 'Board title is required' });
+
+  const boardId = createBoardWithDefaults(req.user.id, title, description);
+  const board = db.prepare('SELECT * FROM boards WHERE id = ?').get(boardId);
+  res.status(201).json({ board: boardSummary(board) });
+});
+
+router.get('/:boardId', (req, res) => {
+  const board = getBoardForUser(req.params.boardId, req.user.id);
+  if (!board) return res.status(404).json({ error: 'Board not found' });
+
+  const columns = db
+    .prepare('SELECT * FROM columns WHERE board_id = ? ORDER BY position, id')
+    .all(board.id);
+
+  const tasks = db
+    .prepare(
+      `SELECT t.* FROM tasks t
+       JOIN columns c ON c.id = t.column_id
+       WHERE c.board_id = ?
+       ORDER BY t.position, t.id`
+    )
+    .all(board.id);
+
+  const tagStmt = db.prepare(
+    `SELECT tg.id, tg.name, tg.color FROM tags tg
+     JOIN task_tags tt ON tt.tag_id = tg.id
+     WHERE tt.task_id = ? ORDER BY tg.name`
+  );
+  const tags = db
+    .prepare('SELECT * FROM tags WHERE board_id = ? ORDER BY name')
+    .all(board.id);
+
+  const tasksWithTags = tasks.map((task) => ({
+    ...task,
+    tags: tagStmt.all(task.id),
+  }));
+
+  res.json({ board, columns, tasks: tasksWithTags, tags });
+});
+
+router.patch('/:boardId', (req, res) => {
+  const board = getBoardForUser(req.params.boardId, req.user.id);
+  if (!board) return res.status(404).json({ error: 'Board not found' });
+
+  const title = req.body?.title !== undefined ? String(req.body.title).trim() : board.title;
+  const description =
+    req.body?.description !== undefined
+      ? String(req.body.description).trim()
+      : board.description;
+  if (!title) return res.status(400).json({ error: 'Board title is required' });
+
+  db.prepare('UPDATE boards SET title = ?, description = ? WHERE id = ?').run(
+    title,
+    description,
+    board.id
+  );
+  res.json({ board: db.prepare('SELECT * FROM boards WHERE id = ?').get(board.id) });
+});
+
+router.delete('/:boardId', (req, res) => {
+  const board = getBoardForUser(req.params.boardId, req.user.id);
+  if (!board) return res.status(404).json({ error: 'Board not found' });
+  db.prepare('DELETE FROM boards WHERE id = ?').run(board.id);
+  res.status(204).end();
+});
+
+router.post('/:boardId/columns', (req, res) => {
+  const board = getBoardForUser(req.params.boardId, req.user.id);
+  if (!board) return res.status(404).json({ error: 'Board not found' });
+
+  const title = String(req.body?.title || '').trim();
+  if (!title) return res.status(400).json({ error: 'Column title is required' });
+
+  const { next } = db
+    .prepare('SELECT COALESCE(MAX(position), -1) + 1 AS next FROM columns WHERE board_id = ?')
+    .get(board.id);
+
+  const info = db
+    .prepare('INSERT INTO columns (board_id, title, position) VALUES (?, ?, ?)')
+    .run(board.id, title, next);
+  const column = db.prepare('SELECT * FROM columns WHERE id = ?').get(info.lastInsertRowid);
+  res.status(201).json({ column });
+});
+
+router.patch('/:boardId/columns/:columnId', (req, res) => {
+  const column = getColumnForUser(req.params.columnId, req.user.id);
+  if (!column || String(column.board_id) !== String(req.params.boardId)) {
+    return res.status(404).json({ error: 'Column not found' });
+  }
+
+  const title = req.body?.title !== undefined ? String(req.body.title).trim() : column.title;
+  const position =
+    req.body?.position !== undefined ? Number(req.body.position) : column.position;
+  if (!title) return res.status(400).json({ error: 'Column title is required' });
+
+  db.prepare('UPDATE columns SET title = ?, position = ? WHERE id = ?').run(
+    title,
+    position,
+    column.id
+  );
+  res.json({ column: db.prepare('SELECT * FROM columns WHERE id = ?').get(column.id) });
+});
+
+router.delete('/:boardId/columns/:columnId', (req, res) => {
+  const column = getColumnForUser(req.params.columnId, req.user.id);
+  if (!column || String(column.board_id) !== String(req.params.boardId)) {
+    return res.status(404).json({ error: 'Column not found' });
+  }
+  db.prepare('DELETE FROM columns WHERE id = ?').run(column.id);
+  res.status(204).end();
+});
+
+router.post('/:boardId/tags', (req, res) => {
+  const board = getBoardForUser(req.params.boardId, req.user.id);
+  if (!board) return res.status(404).json({ error: 'Board not found' });
+
+  const name = String(req.body?.name || '').trim();
+  const color = String(req.body?.color || '#6366f1').trim();
+  if (!name) return res.status(400).json({ error: 'Tag name is required' });
+
+  const info = db
+    .prepare('INSERT INTO tags (board_id, name, color) VALUES (?, ?, ?)')
+    .run(board.id, name, color);
+  const tag = db.prepare('SELECT * FROM tags WHERE id = ?').get(info.lastInsertRowid);
+  res.status(201).json({ tag });
+});
+
+router.patch('/:boardId/tags/:tagId', (req, res) => {
+  const tag = db
+    .prepare('SELECT * FROM tags WHERE id = ? AND board_id = ?')
+    .get(req.params.tagId, req.params.boardId);
+  if (!tag || !getBoardForUser(req.params.boardId, req.user.id)) {
+    return res.status(404).json({ error: 'Tag not found' });
+  }
+
+  const name = req.body?.name !== undefined ? String(req.body.name).trim() : tag.name;
+  const color = req.body?.color !== undefined ? String(req.body.color).trim() : tag.color;
+  if (!name) return res.status(400).json({ error: 'Tag name is required' });
+
+  db.prepare('UPDATE tags SET name = ?, color = ? WHERE id = ?').run(name, color, tag.id);
+  res.json({ tag: db.prepare('SELECT * FROM tags WHERE id = ?').get(tag.id) });
+});
+
+router.delete('/:boardId/tags/:tagId', (req, res) => {
+  const tag = db
+    .prepare('SELECT * FROM tags WHERE id = ? AND board_id = ?')
+    .get(req.params.tagId, req.params.boardId);
+  if (!tag || !getBoardForUser(req.params.boardId, req.user.id)) {
+    return res.status(404).json({ error: 'Tag not found' });
+  }
+  db.prepare('DELETE FROM tags WHERE id = ?').run(tag.id);
+  res.status(204).end();
+});
+
+export default router;
