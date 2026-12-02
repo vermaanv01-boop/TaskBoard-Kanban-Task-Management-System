@@ -103,12 +103,12 @@ router.get('/:boardId', (req, res) => {
     tags: tagStmt.all(task.id),
   }));
 
-  res.json({ board, columns, tasks: tasksWithTags, tags });
+  res.json({ board: withMembers(board), columns, tasks: tasksWithTags, tags });
 });
 
 router.patch('/:boardId', (req, res) => {
-  const board = getBoardForUser(req.params.boardId, req.user.id);
-  if (!board) return res.status(404).json({ error: 'Board not found' });
+  const board = requireOwner(req, res);
+  if (!board) return;
 
   const title = req.body?.title !== undefined ? String(req.body.title).trim() : board.title;
   const description =
