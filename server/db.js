@@ -5,12 +5,15 @@ import fs from 'node:fs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const dataDir = path.join(__dirname, 'data');
+const dbFile = process.env.DB_PATH
+  ? path.resolve(process.env.DB_PATH)
+  : path.join(dataDir, 'taskboard.db');
 
-if (!fs.existsSync(dataDir)) {
-  fs.mkdirSync(dataDir, { recursive: true });
+if (!fs.existsSync(path.dirname(dbFile))) {
+  fs.mkdirSync(path.dirname(dbFile), { recursive: true });
 }
 
-const db = new Database(path.join(dataDir, 'taskboard.db'));
+const db = new Database(dbFile);
 db.pragma('journal_mode = WAL');
 db.pragma('foreign_keys = ON');
 
@@ -69,10 +72,34 @@ db.exec(`
     FOREIGN KEY (tag_id) REFERENCES tags(id) ON DELETE CASCADE
   );
 
+  CREATE TABLE IF NOT EXISTS board_members (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    board_id INTEGER NOT NULL,
+    user_id INTEGER NOT NULL,
+    role TEXT NOT NULL DEFAULT 'member' CHECK (role IN ('owner','member')),
+    UNIQUE (board_id, user_id),
+    FOREIGN KEY (board_id) REFERENCES boards(id) ON DELETE CASCADE,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+  );
+
   CREATE INDEX IF NOT EXISTS idx_boards_user ON boards(user_id);
   CREATE INDEX IF NOT EXISTS idx_columns_board ON columns(board_id);
   CREATE INDEX IF NOT EXISTS idx_tasks_column ON tasks(column_id);
   CREATE INDEX IF NOT EXISTS idx_tags_board ON tags(board_id);
+  CREATE INDEX IF NOT EXISTS idx_board_members_board ON board_members(board_id);
+  CREATE INDEX IF NOT EXISTS idx_board_members_user ON board_members(user_id);
+`);
+
+db.exec(`
+  INSERT OR IGNORE INTO board_members (board_id, user_id, role)
+  SELECT id, user_id, 'owner' FROM boards;
+
+  UPDATE board_members
+  SET role = 'owner'
+  WHERE EXISTS (
+    SELECT 1 FROM boards b
+    WHERE b.id = board_members.board_id AND b.user_id = board_members.user_id
+  );
 `);
 
 export const DEFAULT_COLUMNS = ['Backlog', 'To Do', 'In Progress', 'Done'];
@@ -83,6 +110,10 @@ export function createBoardWithDefaults(userId, title, description = '') {
       .prepare('INSERT INTO boards (user_id, title, description) VALUES (?, ?, ?)')
       .run(userId, title, description);
     const boardId = info.lastInsertRowid;
+
+    db.prepare(
+      "INSERT INTO board_members (board_id, user_id, role) VALUES (?, ?, 'owner')"
+    ).run(boardId, userId);
 
     const insertColumn = db.prepare(
       'INSERT INTO columns (board_id, title, position) VALUES (?, ?, ?)'
