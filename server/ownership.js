@@ -1,9 +1,31 @@
 import db from './db.js';
 
-export function getBoardForUser(boardId, userId) {
+export function getBoardMembership(boardId, userId) {
+  return db
+    .prepare('SELECT * FROM board_members WHERE board_id = ? AND user_id = ?')
+    .get(boardId, userId);
+}
+
+export function getOwnedBoard(boardId, userId) {
   return db
     .prepare('SELECT * FROM boards WHERE id = ? AND user_id = ?')
     .get(boardId, userId);
+}
+
+export function getBoardForUser(boardId, userId) {
+  return db
+    .prepare(
+      `SELECT b.* FROM boards b
+       WHERE b.id = ?
+         AND (
+           b.user_id = ?
+           OR EXISTS (
+             SELECT 1 FROM board_members bm
+             WHERE bm.board_id = b.id AND bm.user_id = ?
+           )
+         )`
+    )
+    .get(boardId, userId, userId);
 }
 
 export function getColumnForUser(columnId, userId) {
@@ -11,9 +33,16 @@ export function getColumnForUser(columnId, userId) {
     .prepare(
       `SELECT c.* FROM columns c
        JOIN boards b ON b.id = c.board_id
-       WHERE c.id = ? AND b.user_id = ?`
+       WHERE c.id = ?
+         AND (
+           b.user_id = ?
+           OR EXISTS (
+             SELECT 1 FROM board_members bm
+             WHERE bm.board_id = b.id AND bm.user_id = ?
+           )
+         )`
     )
-    .get(columnId, userId);
+    .get(columnId, userId, userId);
 }
 
 export function getTaskForUser(taskId, userId) {
@@ -22,9 +51,16 @@ export function getTaskForUser(taskId, userId) {
       `SELECT t.* FROM tasks t
        JOIN columns c ON c.id = t.column_id
        JOIN boards b ON b.id = c.board_id
-       WHERE t.id = ? AND b.user_id = ?`
+       WHERE t.id = ?
+         AND (
+           b.user_id = ?
+           OR EXISTS (
+             SELECT 1 FROM board_members bm
+             WHERE bm.board_id = b.id AND bm.user_id = ?
+           )
+         )`
     )
-    .get(taskId, userId);
+    .get(taskId, userId, userId);
 }
 
 export function nextPosition(table, columnId) {
