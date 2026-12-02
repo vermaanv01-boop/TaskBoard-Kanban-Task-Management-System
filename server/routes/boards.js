@@ -1,10 +1,39 @@
 import { Router } from 'express';
 import db, { createBoardWithDefaults } from '../db.js';
 import { requireAuth } from '../auth.js';
-import { getBoardForUser, getColumnForUser } from '../ownership.js';
+import { getBoardForUser, getOwnedBoard, getColumnForUser } from '../ownership.js';
 
 const router = Router();
 router.use(requireAuth);
+
+function boardMembers(boardId) {
+  return db
+    .prepare(
+      `SELECT u.id, u.name, u.email, bm.role
+       FROM board_members bm
+       JOIN users u ON u.id = bm.user_id
+       WHERE bm.board_id = ?
+       ORDER BY CASE bm.role WHEN 'owner' THEN 0 ELSE 1 END, u.name COLLATE NOCASE, u.id`
+    )
+    .all(boardId);
+}
+
+function withMembers(board) {
+  return board ? { ...board, members: boardMembers(board.id) } : board;
+}
+
+function requireOwner(req, res) {
+  const board = getOwnedBoard(req.params.boardId, req.user.id);
+  if (board) return board;
+
+  const accessible = getBoardForUser(req.params.boardId, req.user.id);
+  if (accessible) {
+    res.status(403).json({ error: 'Only the board owner can perform this action' });
+  } else {
+    res.status(404).json({ error: 'Board not found' });
+  }
+  return null;
+}
 
 function boardSummary(board) {
   const counts = db
@@ -15,13 +44,21 @@ function boardSummary(board) {
     )
     .all(board.id);
   const total = counts.reduce((sum, c) => sum + c.task_count, 0);
-  return { ...board, columns: counts, taskCount: total };
+  return { ...board, columns: counts, taskCount: total, members: boardMembers(board.id) };
 }
 
 router.get('/', (req, res) => {
   const boards = db
-    .prepare('SELECT * FROM boards WHERE user_id = ? ORDER BY created_at DESC')
-    .all(req.user.id);
+    .prepare(
+      `SELECT b.* FROM boards b
+       WHERE b.user_id = ?
+          OR EXISTS (
+            SELECT 1 FROM board_members bm
+            WHERE bm.board_id = b.id AND bm.user_id = ?
+          )
+       ORDER BY b.created_at DESC, b.id DESC`
+    )
+    .all(req.user.id, req.user.id);
   res.json({ boards: boards.map(boardSummary) });
 });
 
