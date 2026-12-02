@@ -12,6 +12,7 @@ let columns;
 let ownerId;
 let memberId;
 let outsiderId;
+let memberEmail;
 
 before(async () => {
   temp = makeTempDb();
@@ -34,7 +35,8 @@ before(async () => {
   owner.token = ownerAccount.token;
   ownerId = ownerAccount.user.id;
 
-  const memberAccount = await register('Member Two', `member_${stamp}@test.com`);
+  memberEmail = `member_${stamp}@test.com`;
+  const memberAccount = await register('Member Two', memberEmail);
   member.token = memberAccount.token;
   memberId = memberAccount.user.id;
 
@@ -108,14 +110,143 @@ test('board membership and role-based access', async (t) => {
     });
     assert.equal(unknown.status, 404);
 
-    const invited = await owner.call('POST', `/api/boards/${board.id}/members`, {
-      email: `member_${board.id}@test.com`,
-    });
-    assert.equal(invited.status, 404);
-
     const added = await owner.call('POST', `/api/boards/${board.id}/members`, {
-      email: member.email || undefined,
+      email: memberEmail.toUpperCase(),
     });
-    assert.equal(added.status, 401);
+    assert.equal(added.status, 201, JSON.stringify(added.data));
+    assert.equal(added.data.member.id, memberId);
+    assert.equal(added.data.member.role, 'member');
+    assert.equal(added.data.members.length, 2);
+
+    const duplicate = await owner.call('POST', `/api/boards/${board.id}/members`, {
+      email: memberEmail,
+    });
+    assert.equal(duplicate.status, 409);
+  });
+
+  await t.test('member sees the shared board and member details', async () => {
+    const boards = await member.call('GET', '/api/boards');
+    assert.equal(boards.status, 200);
+    const shared = boards.data.boards.find((b) => b.id === board.id);
+    assert.ok(shared);
+    assert.equal(shared.members.length, 2);
+
+    const detail = await member.call('GET', `/api/boards/${board.id}`);
+    assert.equal(detail.status, 200);
+    const roles = Object.fromEntries(detail.data.board.members.map((m) => [m.id, m.role]));
+    assert.equal(roles[ownerId], 'owner');
+    assert.equal(roles[memberId], 'member');
+    const invited = detail.data.board.members.find((m) => m.id === memberId);
+    assert.equal(invited.email, memberEmail);
+    assert.ok(invited.name);
+  });
+
+  await t.test('members can manage columns, tags and tasks', async () => {
+    const newColumn = await member.call('POST', `/api/boards/${board.id}/columns`, {
+      title: 'Member Column',
+    });
+    assert.equal(newColumn.status, 201, JSON.stringify(newColumn.data));
+    const columnId = newColumn.data.column.id;
+
+    const renamed = await member.call(
+      'PATCH',
+      `/api/boards/${board.id}/columns/${columnId}`,
+      { title: 'Member Column Renamed' }
+    );
+    assert.equal(renamed.status, 200);
+    assert.equal(renamed.data.column.title, 'Member Column Renamed');
+
+    const tag = await member.call('POST', `/api/boards/${board.id}/tags`, {
+      name: 'member-tag',
+      color: '#22c55e',
+    });
+    assert.equal(tag.status, 201);
+
+    const task = await member.call('POST', '/api/tasks', {
+      columnId,
+      title: 'Member task',
+      priority: 'high',
+    });
+    assert.equal(task.status, 201, JSON.stringify(task.data));
+    const taskId = task.data.task.id;
+
+    const updated = await member.call('PATCH', `/api/tasks/${taskId}`, {
+      title: 'Member task updated',
+    });
+    assert.equal(updated.status, 200);
+    assert.equal(updated.data.task.title, 'Member task updated');
+
+    const moved = await member.call('PATCH', `/api/tasks/${taskId}/move`, {
+      columnId: columns[0].id,
+      position: 0,
+    });
+    assert.equal(moved.status, 200);
+    assert.equal(moved.data.task.column_id, columns[0].id);
+
+    assert.equal((await member.call('DELETE', `/api/tasks/${taskId}`)).status, 204);
+    assert.equal(
+      (await member.call('DELETE', `/api/boards/${board.id}/columns/${columnId}`)).status,
+      204
+    );
+    assert.equal(
+      (await member.call('DELETE', `/api/boards/${board.id}/tags/${tag.data.tag.id}`)).status,
+      204
+    );
+  });
+
+  await t.test('members cannot perform owner-only actions', async () => {
+    assert.equal(
+      (await member.call('PATCH', `/api/boards/${board.id}`, { title: 'Member rename' })).status,
+      403
+    );
+    assert.equal((await member.call('DELETE', `/api/boards/${board.id}`)).status, 403);
+    assert.equal(
+      (await member.call('POST', `/api/boards/${board.id}/members`, { email: 'x@y.com' })).status,
+      403
+    );
+    assert.equal(
+      (await member.call('DELETE', `/api/boards/${board.id}/members/${ownerId}`)).status,
+      403
+    );
+  });
+
+  await t.test('owner cannot remove themselves or unknown members', async () => {
+    assert.equal(
+      (await owner.call('DELETE', `/api/boards/${board.id}/members/${ownerId}`)).status,
+      400
+    );
+    assert.equal(
+      (await owner.call('DELETE', `/api/boards/${board.id}/members/${outsiderId}`)).status,
+      404
+    );
+    assert.equal(
+      (await owner.call('DELETE', `/api/boards/${board.id}/members/not-a-number`)).status,
+      400
+    );
+  });
+
+  await t.test('owner can remove a member and access is revoked', async () => {
+    const removed = await owner.call('DELETE', `/api/boards/${board.id}/members/${memberId}`);
+    assert.equal(removed.status, 204);
+
+    const boards = await member.call('GET', '/api/boards');
+    assert.equal(boards.data.boards.length, 0);
+    assert.equal((await member.call('GET', `/api/boards/${board.id}`)).status, 404);
+    assert.equal(
+      (
+        await member.call('POST', '/api/tasks', {
+          columnId: columns[0].id,
+          title: 'Removed member task',
+        })
+      ).status,
+      404
+    );
+
+    const detail = await owner.call('GET', `/api/boards/${board.id}`);
+    assert.equal(detail.status, 200);
+    assert.deepEqual(
+      detail.data.board.members.map((m) => m.id),
+      [ownerId]
+    );
   });
 });
