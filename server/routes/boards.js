@@ -222,4 +222,62 @@ router.delete('/:boardId/tags/:tagId', (req, res) => {
   res.status(204).end();
 });
 
+router.post('/:boardId/members', (req, res) => {
+  const board = requireOwner(req, res);
+  if (!board) return;
+
+  const email = String(req.body?.email || '').trim().toLowerCase();
+  if (!email) return res.status(400).json({ error: 'Email is required' });
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return res.status(400).json({ error: 'Enter a valid email address' });
+  }
+
+  const user = db.prepare('SELECT id, name, email FROM users WHERE email = ?').get(email);
+  if (!user) return res.status(404).json({ error: 'No user found with that email' });
+
+  const existing = db
+    .prepare('SELECT id FROM board_members WHERE board_id = ? AND user_id = ?')
+    .get(board.id, user.id);
+  if (existing) {
+    return res.status(409).json({ error: 'User is already a member of this board' });
+  }
+
+  const add = db.transaction(() => {
+    db.prepare(
+      "INSERT INTO board_members (board_id, user_id, role) VALUES (?, ?, 'member')"
+    ).run(board.id, user.id);
+    return boardMembers(board.id);
+  });
+
+  res.status(201).json({ member: { ...user, role: 'member' }, members: add() });
+});
+
+router.delete('/:boardId/members/:userId', (req, res) => {
+  const board = requireOwner(req, res);
+  if (!board) return;
+
+  const targetId = Number(req.params.userId);
+  if (!Number.isInteger(targetId)) {
+    return res.status(400).json({ error: 'Invalid user id' });
+  }
+  if (String(targetId) === String(board.user_id)) {
+    return res.status(400).json({ error: 'Cannot remove the board owner' });
+  }
+
+  const membership = db
+    .prepare('SELECT id FROM board_members WHERE board_id = ? AND user_id = ?')
+    .get(board.id, targetId);
+  if (!membership) return res.status(404).json({ error: 'Member not found' });
+
+  const remove = db.transaction(() => {
+    db.prepare('DELETE FROM board_members WHERE board_id = ? AND user_id = ?').run(
+      board.id,
+      targetId
+    );
+  });
+
+  remove();
+  res.status(204).end();
+});
+
 export default router;
