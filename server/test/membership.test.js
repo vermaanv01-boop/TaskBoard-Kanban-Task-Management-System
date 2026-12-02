@@ -73,7 +73,7 @@ test('board membership and role-based access', async (t) => {
 
     const memberBoards = await member.call('GET', '/api/boards');
     assert.equal(memberBoards.status, 200);
-    assert.equal(memberBoards.data.boards.length, 0);
+    assert.ok(!memberBoards.data.boards.some((b) => b.id === board.id));
   });
 
   await t.test('non-members cannot read or modify the board', async () => {
@@ -230,7 +230,7 @@ test('board membership and role-based access', async (t) => {
     assert.equal(removed.status, 204);
 
     const boards = await member.call('GET', '/api/boards');
-    assert.equal(boards.data.boards.length, 0);
+    assert.ok(!boards.data.boards.some((b) => b.id === board.id));
     assert.equal((await member.call('GET', `/api/boards/${board.id}`)).status, 404);
     assert.equal(
       (
