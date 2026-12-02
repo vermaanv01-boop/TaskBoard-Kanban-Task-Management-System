@@ -122,12 +122,14 @@ router.patch('/:boardId', (req, res) => {
     description,
     board.id
   );
-  res.json({ board: db.prepare('SELECT * FROM boards WHERE id = ?').get(board.id) });
+  const updated = db.prepare('SELECT * FROM boards WHERE id = ?').get(board.id);
+  res.json({ board: withMembers(updated) });
 });
 
 router.delete('/:boardId', (req, res) => {
-  const board = getBoardForUser(req.params.boardId, req.user.id);
-  if (!board) return res.status(404).json({ error: 'Board not found' });
+  const board = requireOwner(req, res);
+  if (!board) return;
+
   db.prepare('DELETE FROM boards WHERE id = ?').run(board.id);
   res.status(204).end();
 });
