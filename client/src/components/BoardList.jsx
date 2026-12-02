@@ -44,6 +44,7 @@ function BoardCard({ board, index, isOwner, onOpen, onRequestDelete }) {
 }
 
 export default function BoardList({ onOpen }) {
+  const { user } = useAuth();
   const [boards, setBoards] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -132,6 +133,7 @@ export default function BoardList({ onOpen }) {
               key={board.id}
               board={board}
               index={index}
+              isOwner={String(board.user_id) === String(user?.id)}
               onOpen={onOpen}
               onRequestDelete={setDeleting}
             />
