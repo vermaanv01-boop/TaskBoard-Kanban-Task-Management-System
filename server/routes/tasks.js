@@ -13,11 +13,18 @@ function parseTagIds(value) {
   return [...new Set(value.map((id) => Number(id)).filter((id) => Number.isInteger(id)))];
 }
 
-function setTaskTags(taskId, tagIds) {
+function setTaskTags(taskId, tagIds, boardId) {
   if (tagIds === null) return;
   db.prepare('DELETE FROM task_tags WHERE task_id = ?').run(taskId);
+  if (tagIds.length === 0) return;
+
+  const placeholders = tagIds.map(() => '?').join(',');
+  const allowed = db
+    .prepare(`SELECT id FROM tags WHERE board_id = ? AND id IN (${placeholders})`)
+    .all(boardId, ...tagIds);
+
   const insert = db.prepare('INSERT OR IGNORE INTO task_tags (task_id, tag_id) VALUES (?, ?)');
-  tagIds.forEach((tagId) => insert.run(taskId, tagId));
+  allowed.forEach(({ id }) => insert.run(taskId, id));
 }
 
 function taskPayload(taskId) {
@@ -27,7 +34,12 @@ function taskPayload(taskId) {
 }
 
 router.post('/', (req, res) => {
-  const column = getColumnForUser(req.body?.columnId, req.user.id);
+  const columnId = Number(req.body?.columnId);
+  if (!Number.isInteger(columnId)) {
+    return res.status(400).json({ error: 'Column is required' });
+  }
+
+  const column = getColumnForUser(columnId, req.user.id);
   if (!column) return res.status(404).json({ error: 'Column not found' });
 
   const title = String(req.body?.title || '').trim();
@@ -49,7 +61,7 @@ router.post('/', (req, res) => {
          VALUES (?, ?, ?, ?, ?, ?)`
       )
       .run(column.id, title, description, priority, dueDate, next);
-    setTaskTags(info.lastInsertRowid, tagIds);
+    setTaskTags(info.lastInsertRowid, tagIds, column.board_id);
     return info.lastInsertRowid;
   });
 
@@ -60,6 +72,9 @@ router.post('/', (req, res) => {
 router.patch('/:taskId', (req, res) => {
   const task = getTaskForUser(req.params.taskId, req.user.id);
   if (!task) return res.status(404).json({ error: 'Task not found' });
+
+  const sourceColumn = getColumnForUser(task.column_id, req.user.id);
+  if (!sourceColumn) return res.status(404).json({ error: 'Task not found' });
 
   const title = req.body?.title !== undefined ? String(req.body.title).trim() : task.title;
   if (!title) return res.status(400).json({ error: 'Task title is required' });
@@ -82,7 +97,7 @@ router.patch('/:taskId', (req, res) => {
       `UPDATE tasks SET title = ?, description = ?, priority = ?, due_date = ?,
        updated_at = datetime('now') WHERE id = ?`
     ).run(title, description, priority, dueDate, task.id);
-    setTaskTags(task.id, tagIds);
+    setTaskTags(task.id, tagIds, sourceColumn.board_id);
   });
 
   update();
@@ -93,13 +108,17 @@ router.patch('/:taskId/move', (req, res) => {
   const task = getTaskForUser(req.params.taskId, req.user.id);
   if (!task) return res.status(404).json({ error: 'Task not found' });
 
-  const targetColumn = getColumnForUser(req.body?.columnId, req.user.id);
+  const targetColumnId = Number(req.body?.columnId);
+  if (!Number.isInteger(targetColumnId)) {
+    return res.status(400).json({ error: 'Target column is required' });
+  }
+
+  const targetColumn = getColumnForUser(targetColumnId, req.user.id);
   if (!targetColumn) return res.status(404).json({ error: 'Target column not found' });
-  if (String(targetColumn.board_id) !== String(task.column_id)) {
-    const sourceColumn = getColumnForUser(task.column_id, req.user.id);
-    if (!sourceColumn || String(sourceColumn.board_id) !== String(targetColumn.board_id)) {
-      return res.status(400).json({ error: 'Cannot move a task to another board' });
-    }
+
+  const sourceColumn = getColumnForUser(task.column_id, req.user.id);
+  if (!sourceColumn || String(sourceColumn.board_id) !== String(targetColumn.board_id)) {
+    return res.status(400).json({ error: 'Cannot move a task to another board' });
   }
 
   const siblings = db
