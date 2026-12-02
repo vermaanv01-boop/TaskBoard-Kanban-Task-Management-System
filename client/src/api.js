@@ -55,6 +55,11 @@ export const api = {
   deleteBoard: (boardId) =>
     request(`/boards/${boardId}`, { method: 'DELETE' }),
 
+  addMember: (boardId, payload) =>
+    request(`/boards/${boardId}/members`, { method: 'POST', body: payload }),
+  removeMember: (boardId, userId) =>
+    request(`/boards/${boardId}/members/${userId}`, { method: 'DELETE' }),
+
   createColumn: (boardId, payload) =>
     request(`/boards/${boardId}/columns`, { method: 'POST', body: payload }),
   updateColumn: (boardId, columnId, payload) =>
