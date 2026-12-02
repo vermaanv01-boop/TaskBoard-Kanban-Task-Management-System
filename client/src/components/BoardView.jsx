@@ -1,14 +1,29 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api } from '../api';
+import { useAuth } from '../context/AuthContext.jsx';
 import Column from './Column.jsx';
 import TaskModal from './TaskModal.jsx';
 import ColumnModal from './ColumnModal.jsx';
 import TagManager from './TagManager.jsx';
+import MembersModal from './MembersModal.jsx';
 import Modal from './Modal.jsx';
 
 const byPosition = (a, b) => a.position - b.position || a.id - b.id;
 
+function initialsOf(name = '') {
+  return (
+    name
+      .split(' ')
+      .filter(Boolean)
+      .map((part) => part[0])
+      .slice(0, 2)
+      .join('')
+      .toUpperCase() || '?'
+  );
+}
+
 export default function BoardView({ boardId, onBack }) {
+  const { user } = useAuth();
   const [board, setBoard] = useState(null);
   const [columns, setColumns] = useState([]);
   const [tasks, setTasks] = useState([]);
@@ -24,6 +39,7 @@ export default function BoardView({ boardId, onBack }) {
   const [taskModal, setTaskModal] = useState(null);
   const [columnModal, setColumnModal] = useState(null);
   const [tagManagerOpen, setTagManagerOpen] = useState(false);
+  const [membersOpen, setMembersOpen] = useState(false);
   const [editBoardOpen, setEditBoardOpen] = useState(false);
   const [boardForm, setBoardForm] = useState({ title: '', description: '' });
 
@@ -237,6 +253,11 @@ export default function BoardView({ boardId, onBack }) {
   }
 
   const firstColumnId = columns[0]?.id;
+  const members = board?.members || [];
+  const currentMembership = members.find((member) => String(member.id) === String(user?.id));
+  const isOwner = currentMembership
+    ? currentMembership.role === 'owner'
+    : String(board?.user_id) === String(user?.id);
 
   return (
     <main className="board-page">
@@ -248,9 +269,34 @@ export default function BoardView({ boardId, onBack }) {
           <div>
             <div className="board-title-row">
               <h1>{board?.title}</h1>
-              <button className="icon-btn" title="Edit board" onClick={openEditBoard}>
-                ✎
-              </button>
+              {isOwner && (
+                <button className="icon-btn" title="Edit board" onClick={openEditBoard}>
+                  ✎
+                </button>
+              )}
+              {members.length > 0 && (
+                <button
+                  className="member-stack"
+                  onClick={() => setMembersOpen(true)}
+                  title="View board members"
+                  aria-label="View board members"
+                >
+                  {members.slice(0, 4).map((member) => (
+                    <span
+                      className="member-avatar"
+                      key={member.id}
+                      title={`${member.name} (${member.role})`}
+                    >
+                      {initialsOf(member.name)}
+                    </span>
+                  ))}
+                  {members.length > 4 && (
+                    <span className="member-avatar member-avatar-more">
+                      +{members.length - 4}
+                    </span>
+                  )}
+                </button>
+              )}
             </div>
             {board?.description && <p className="muted small">{board.description}</p>}
           </div>
@@ -300,6 +346,10 @@ export default function BoardView({ boardId, onBack }) {
 
           <button className="btn btn-ghost" onClick={() => setTagManagerOpen(true)}>
             Labels
+          </button>
+
+          <button className="btn btn-ghost" onClick={() => setMembersOpen(true)}>
+            Members ({members.length})
           </button>
 
           <button
@@ -385,6 +435,17 @@ export default function BoardView({ boardId, onBack }) {
           tags={tags}
           onChanged={loadBoard}
           onClose={() => setTagManagerOpen(false)}
+        />
+      )}
+
+      {membersOpen && (
+        <MembersModal
+          boardId={boardId}
+          members={members}
+          isOwner={isOwner}
+          currentUserId={user?.id}
+          onChanged={loadBoard}
+          onClose={() => setMembersOpen(false)}
         />
       )}
 
