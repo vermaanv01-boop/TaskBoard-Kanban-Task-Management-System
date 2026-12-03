@@ -133,7 +133,7 @@ db.exec(`
   );
 `);
 
-export const DEFAULT_COLUMNS = ['Backlog', 'To Do', 'In Progress', 'Done'];
+export const DEFAULT_COLUMNS = ['To Do', 'In Progress', 'Done'];
 
 export function createBoardWithDefaults(userId, title, description = '') {
   const txn = db.transaction(() => {
