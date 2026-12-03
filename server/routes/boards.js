@@ -311,6 +311,11 @@ router.delete('/:boardId/members/:userId', (req, res) => {
   if (!membership) return res.status(404).json({ error: 'Member not found' });
 
   const remove = db.transaction(() => {
+    db.prepare(
+      `UPDATE tasks SET assignee_id = NULL
+       WHERE assignee_id = ?
+         AND column_id IN (SELECT id FROM columns WHERE board_id = ?)`
+    ).run(targetId, board.id);
     db.prepare('DELETE FROM board_members WHERE board_id = ? AND user_id = ?').run(
       board.id,
       targetId
