@@ -63,7 +63,11 @@ test('board membership and role-based access', async (t) => {
     assert.equal(board.members.length, 1);
     assert.equal(board.members[0].id, ownerId);
     assert.equal(board.members[0].role, 'owner');
-    assert.equal(columns.length, 4);
+    assert.equal(columns.length, 3);
+    assert.deepEqual(
+      columns.map((column) => column.title),
+      ['To Do', 'In Progress', 'Done']
+    );
   });
 
   await t.test('board is visible only to its owner before sharing', async () => {
