@@ -235,33 +235,71 @@ router.post('/:boardId/columns', (req, res) => {
   res.status(201).json({ column });
 });
 
-router.patch('/:boardId/columns/:columnId', (req, res) => {
+export function updateColumn(req, res) {
   const column = getColumnForUser(req.params.columnId, req.user.id);
-  if (!column || String(column.board_id) !== String(req.params.boardId)) {
+  if (
+    !column ||
+    (req.params.boardId !== undefined &&
+      String(column.board_id) !== String(req.params.boardId))
+  ) {
     return res.status(404).json({ error: 'Column not found' });
   }
 
   const title = req.body?.title !== undefined ? String(req.body.title).trim() : column.title;
-  const position =
-    req.body?.position !== undefined ? Number(req.body.position) : column.position;
   if (!title) return res.status(400).json({ error: 'Column title is required' });
 
-  db.prepare('UPDATE columns SET title = ?, position = ? WHERE id = ?').run(
-    title,
-    position,
-    column.id
-  );
-  res.json({ column: db.prepare('SELECT * FROM columns WHERE id = ?').get(column.id) });
-});
+  let position = column.position;
+  if (req.body?.position !== undefined) {
+    position = Number(req.body.position);
+    if (!Number.isInteger(position) || position < 0) {
+      return res.status(400).json({ error: 'Invalid column position' });
+    }
+  }
 
-router.delete('/:boardId/columns/:columnId', (req, res) => {
+  const move = db.transaction(() => {
+    if (req.body?.position !== undefined && position !== column.position) {
+      const siblings = db
+        .prepare(
+          'SELECT id FROM columns WHERE board_id = ? AND id != ? ORDER BY position, id'
+        )
+        .all(column.board_id, column.id);
+      const index = Math.max(0, Math.min(position, siblings.length));
+      siblings.splice(index, 0, { id: column.id });
+
+      const update = db.prepare('UPDATE columns SET title = ?, position = ? WHERE id = ?');
+      siblings.forEach((sibling, idx) => {
+        update.run(sibling.id === column.id ? title : column.title, idx, sibling.id);
+      });
+      return;
+    }
+
+    db.prepare('UPDATE columns SET title = ?, position = ? WHERE id = ?').run(
+      title,
+      position,
+      column.id
+    );
+  });
+
+  move();
+  res.json({ column: db.prepare('SELECT * FROM columns WHERE id = ?').get(column.id) });
+}
+
+export function deleteColumn(req, res) {
   const column = getColumnForUser(req.params.columnId, req.user.id);
-  if (!column || String(column.board_id) !== String(req.params.boardId)) {
+  if (
+    !column ||
+    (req.params.boardId !== undefined &&
+      String(column.board_id) !== String(req.params.boardId))
+  ) {
     return res.status(404).json({ error: 'Column not found' });
   }
   db.prepare('DELETE FROM columns WHERE id = ?').run(column.id);
   res.status(204).end();
-});
+}
+
+router.patch('/:boardId/columns/:columnId', updateColumn);
+router.put('/:boardId/columns/:columnId', updateColumn);
+router.delete('/:boardId/columns/:columnId', deleteColumn);
 
 router.post('/:boardId/tags', (req, res) => {
   const board = getBoardForUser(req.params.boardId, req.user.id);
