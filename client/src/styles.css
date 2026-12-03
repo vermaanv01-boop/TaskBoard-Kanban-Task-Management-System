@@ -887,23 +887,6 @@ p {
   margin: 4px 0;
 }
 
-.column-add {
-  border: none;
-  background: transparent;
-  color: var(--muted);
-  text-align: left;
-  padding: 9px 14px 13px;
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-  border-radius: 0 0 var(--radius) var(--radius);
-}
-
-.column-add:hover {
-  color: var(--primary);
-  background: var(--surface-3);
-}
-
 .column-quick-add {
   display: flex;
   align-items: center;
