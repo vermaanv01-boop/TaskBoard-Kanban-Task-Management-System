@@ -24,6 +24,7 @@ export default function Column({
   const [quickTitle, setQuickTitle] = useState('');
   const [quickSaving, setQuickSaving] = useState(false);
   const [quickError, setQuickError] = useState('');
+  const [dragOver, setDragOver] = useState(false);
   const menuRef = useRef(null);
 
   useEffect(() => {
