@@ -97,3 +97,15 @@ export function getTaskTags(taskId) {
     )
     .all(taskId);
 }
+
+export function getTaskAssignee(taskId) {
+  return (
+    db
+      .prepare(
+        `SELECT u.id, u.name, u.email FROM tasks t
+         JOIN users u ON u.id = t.assignee_id
+         WHERE t.id = ?`
+      )
+      .get(taskId) || null
+  );
+}
