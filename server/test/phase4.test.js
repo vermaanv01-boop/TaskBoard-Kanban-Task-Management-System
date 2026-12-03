@@ -112,8 +112,11 @@ test('phase 4 board behaviour', async (t) => {
     });
     assert.equal(extra.status, 201, JSON.stringify(extra.data));
 
+    const token = owner.token;
     await server.close();
     server = await startServer({ dbPath: temp.dbPath });
+    owner = createClient(server.request);
+    owner.token = token;
 
     const detail = await owner.call('GET', `/api/boards/${data.board.id}`);
     assert.equal(detail.status, 200);
