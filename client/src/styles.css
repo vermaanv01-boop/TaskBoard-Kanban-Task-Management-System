@@ -540,6 +540,34 @@ p {
   color: var(--primary);
 }
 
+.board-foot-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.board-role {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--muted);
+}
+
+.board-role-owner {
+  color: var(--primary);
+  border-color: color-mix(in srgb, var(--primary) 40%, var(--border));
+  background: color-mix(in srgb, var(--primary) 12%, transparent);
+}
+
+.board-role-shared {
+  color: var(--text-soft);
+}
+
 .board-add {
   align-items: center;
   justify-content: center;
