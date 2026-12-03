@@ -6,6 +6,11 @@ export default function Column({
   tasks,
   visibleTasks,
   draggingId,
+  isDoneColumn,
+  canMoveLeft,
+  canMoveRight,
+  onMoveColumn,
+  onQuickAddTask,
   onAddTask,
   onEditTask,
   onEditColumn,
@@ -16,6 +21,9 @@ export default function Column({
   onDropToEnd,
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const [quickTitle, setQuickTitle] = useState('');
+  const [quickSaving, setQuickSaving] = useState(false);
+  const [quickError, setQuickError] = useState('');
   const menuRef = useRef(null);
 
   useEffect(() => {
@@ -37,6 +45,26 @@ export default function Column({
     onDropToEnd(column.id);
   };
 
+  const handleQuickSubmit = async (event) => {
+    event.preventDefault();
+    const title = quickTitle.trim();
+    if (!title) {
+      setQuickError('Task title is required');
+      return;
+    }
+
+    setQuickSaving(true);
+    setQuickError('');
+    try {
+      await onQuickAddTask(column.id, title);
+      setQuickTitle('');
+    } catch (err) {
+      setQuickError(err.message);
+    } finally {
+      setQuickSaving(false);
+    }
+  };
+
   return (
     <section className="column" onDragOver={handleDragOver} onDrop={handleDrop}>
       <header className="column-head">
@@ -45,6 +73,24 @@ export default function Column({
           <span className="column-count">{tasks.length}</span>
         </span>
         <div className="column-actions" ref={menuRef}>
+          <button
+            className="icon-btn"
+            title="Move column left"
+            aria-label="Move column left"
+            onClick={() => onMoveColumn(-1)}
+            disabled={!canMoveLeft}
+          >
+            ←
+          </button>
+          <button
+            className="icon-btn"
+            title="Move column right"
+            aria-label="Move column right"
+            onClick={() => onMoveColumn(1)}
+            disabled={!canMoveRight}
+          >
+            →
+          </button>
           <button
             className="icon-btn"
             title="Add task"
@@ -96,6 +142,7 @@ export default function Column({
               key={task.id}
               task={task}
               isDragging={draggingId === task.id}
+              isDoneColumn={isDoneColumn}
               onEdit={onEditTask}
               onDragStart={onDragStart}
               onDragEnd={onDragEnd}
@@ -108,6 +155,19 @@ export default function Column({
       <button className="column-add" onClick={() => onAddTask(column.id)}>
         + Add task
       </button>
+
+      <form className="column-quick-add" onSubmit={handleQuickSubmit}>
+        <input
+          value={quickTitle}
+          onChange={(event) => setQuickTitle(event.target.value)}
+          placeholder="Add a task…"
+          aria-label={`Add a task to ${column.title}`}
+        />
+        <button type="submit" className="btn btn-primary btn-sm" disabled={quickSaving}>
+          {quickSaving ? 'Adding…' : 'Add'}
+        </button>
+        {quickError && <p className="quick-add-error">{quickError}</p>}
+      </form>
     </section>
   );
 }
