@@ -7,7 +7,7 @@
   "scripts": {
     "dev": "node --watch index.js",
     "start": "node index.js",
-    "test": "node --test test/membership.test.js test/migration.test.js test/assignment.test.js test/comments.test.js test/phase4.test.js"
+    "test": "node --test test/membership.test.js test/migration.test.js test/assignment.test.js test/comments.test.js test/phase4.test.js test/phase5.test.js"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",
