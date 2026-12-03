@@ -1,12 +1,41 @@
 import { Router } from 'express';
 import db from '../db.js';
 import { requireAuth } from '../auth.js';
-import { getColumnForUser, getTaskForUser, getTaskTags } from '../ownership.js';
+import {
+  getColumnForUser,
+  getTaskForUser,
+  getTaskTags,
+  getTaskAssignee,
+  isBoardMember,
+} from '../ownership.js';
 
 const router = Router();
 router.use(requireAuth);
 
 const PRIORITIES = ['low', 'medium', 'high', 'urgent'];
+
+function parseAssignee(value) {
+  if (value === undefined) return { provided: false, id: undefined };
+  if (value === null || value === '') return { provided: true, id: null };
+
+  const id = Number(value);
+  if (!Number.isInteger(id) || id <= 0) {
+    return { provided: true, error: 'Invalid assignee' };
+  }
+  return { provided: true, id };
+}
+
+function validateAssignee(boardId, assigneeId) {
+  if (assigneeId === null || assigneeId === undefined) return null;
+
+  const user = db.prepare('SELECT id FROM users WHERE id = ?').get(assigneeId);
+  if (!user) return { status: 404, error: 'Assignee not found' };
+
+  if (!isBoardMember(boardId, assigneeId)) {
+    return { status: 403, error: 'Assignee must be a member of this board' };
+  }
+  return null;
+}
 
 function parseTagIds(value) {
   if (!Array.isArray(value)) return null;
