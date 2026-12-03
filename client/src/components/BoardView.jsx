@@ -170,6 +170,37 @@ export default function BoardView({ boardId, onBack }) {
     }
   };
 
+  const handleQuickAddTask = async (columnId, title) => {
+    const data = await api.createTask({ columnId, title });
+    setTasks((prev) => [...prev, data.task]);
+  };
+
+  const handleMoveColumn = async (columnId, direction) => {
+    const ordered = [...columns].sort(byPosition);
+    const index = ordered.findIndex((column) => String(column.id) === String(columnId));
+    if (index === -1) return;
+
+    const target = index + direction;
+    if (target < 0 || target >= ordered.length) return;
+
+    const [moved] = ordered.splice(index, 1);
+    ordered.splice(target, 0, moved);
+
+    const nextColumns = ordered.map((column, position) => ({ ...column, position }));
+    setColumns(nextColumns);
+
+    try {
+      await Promise.all(
+        nextColumns.map((column) =>
+          api.updateColumn(boardId, column.id, { position: column.position })
+        )
+      );
+    } catch (err) {
+      setError(err.message);
+      await loadBoard();
+    }
+  };
+
   const handleDragStart = (task) => setDragTask(task);
   const handleDragEnd = () => setDragTask(null);
 
