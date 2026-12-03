@@ -153,7 +153,8 @@ npm test
 
 This runs the backend Node test suite, covering authentication/authorization,
 membership, migrations, assignments, comments, default columns, quick-add,
-column ordering, overdue logic and the spec-compatible REST API routes.
+column ordering, overdue logic, the spec-compatible REST API routes, the
+`schema.sql`/`seed.sql` deliverables and a 100-task board load under 2 seconds.
 
 Frontend production build:
 
