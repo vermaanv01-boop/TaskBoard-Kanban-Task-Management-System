@@ -114,7 +114,9 @@ export function createTask(req, res) {
 
   const taskId = create();
   res.status(201).json({ task: taskPayload(taskId) });
-});
+}
+
+router.post('/', createTask);
 
 router.get('/:taskId', (req, res) => {
   const task = getTaskForUser(req.params.taskId, req.user.id);
