@@ -457,7 +457,7 @@ export default function BoardView({ boardId, onBack }) {
 
       <div className="board-scroll">
         <div className="board-columns-track">
-          {columns.map((column) => {
+          {columns.map((column, index) => {
             const columnTasks = fullColumnTasks(column.id);
             const visibleTasks = columnTasks.filter((task) => filteredIds.has(task.id));
             return (
@@ -467,6 +467,11 @@ export default function BoardView({ boardId, onBack }) {
                 tasks={columnTasks}
                 visibleTasks={visibleTasks}
                 draggingId={dragTask?.id}
+                isDoneColumn={String(column.id) === String(doneColumnId)}
+                canMoveLeft={index > 0}
+                canMoveRight={index < columns.length - 1}
+                onMoveColumn={(direction) => handleMoveColumn(column.id, direction)}
+                onQuickAddTask={handleQuickAddTask}
                 onAddTask={(columnId) => setTaskModal({ mode: 'create', columnId })}
                 onEditTask={(task) => setTaskModal({ mode: 'edit', task })}
                 onEditColumn={(col) => setColumnModal({ mode: 'edit', column: col })}
