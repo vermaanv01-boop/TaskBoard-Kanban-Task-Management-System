@@ -993,6 +993,15 @@ p {
   border-style: dashed;
 }
 
+.task-card.overdue {
+  border-color: var(--danger);
+  background: var(--danger-soft);
+}
+
+.task-card.overdue:hover {
+  border-color: var(--danger);
+}
+
 .task-card-head {
   display: flex;
   align-items: center;
