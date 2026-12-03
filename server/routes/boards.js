@@ -186,7 +186,7 @@ router.get('/:boardId/tasks', (req, res) => {
   res.json({ tasks: result.tasks });
 });
 
-router.patch('/:boardId', (req, res) => {
+function updateBoard(req, res) {
   const board = requireOwner(req, res);
   if (!board) return;
 
@@ -204,7 +204,10 @@ router.patch('/:boardId', (req, res) => {
   );
   const updated = db.prepare('SELECT * FROM boards WHERE id = ?').get(board.id);
   res.json({ board: withMembers(updated) });
-});
+}
+
+router.patch('/:boardId', updateBoard);
+router.put('/:boardId', updateBoard);
 
 router.delete('/:boardId', (req, res) => {
   const board = requireOwner(req, res);
