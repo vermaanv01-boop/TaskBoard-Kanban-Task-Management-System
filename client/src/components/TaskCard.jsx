@@ -36,6 +36,7 @@ export default function TaskCard({
   isDragging,
   isDoneColumn = false,
 }) {
+  const [dragOver, setDragOver] = useState(false);
   const overdue = isTaskOverdue(task.due_date, { isDone: isDoneColumn });
   const handleDragStart = (event) => {
     event.dataTransfer.effectAllowed = 'move';
@@ -47,11 +48,18 @@ export default function TaskCard({
     event.preventDefault();
     event.stopPropagation();
     event.dataTransfer.dropEffect = 'move';
+    if (!dragOver) setDragOver(true);
+  };
+
+  const handleDragLeave = (event) => {
+    if (event.currentTarget.contains(event.relatedTarget)) return;
+    setDragOver(false);
   };
 
   const handleDrop = (event) => {
     event.preventDefault();
     event.stopPropagation();
+    setDragOver(false);
     const rect = event.currentTarget.getBoundingClientRect();
     const after = event.clientY > rect.top + rect.height / 2;
     onDropAt(task, after);
@@ -59,11 +67,17 @@ export default function TaskCard({
 
   return (
     <article
-      className={`task-card${isDragging ? ' is-dragging' : ''}${overdue ? ' overdue' : ''}`}
+      className={`task-card${isDragging ? ' is-dragging' : ''}${overdue ? ' overdue' : ''}${
+        dragOver ? ' drop-target' : ''
+      }`}
       draggable
       onDragStart={handleDragStart}
-      onDragEnd={onDragEnd}
+      onDragEnd={() => {
+        setDragOver(false);
+        onDragEnd();
+      }}
       onDragOver={handleDragOver}
+      onDragLeave={handleDragLeave}
       onDrop={handleDrop}
       onClick={() => onEdit(task)}
     >
