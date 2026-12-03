@@ -116,6 +116,31 @@ router.post('/', (req, res) => {
   res.status(201).json({ task: taskPayload(taskId) });
 });
 
+router.get('/:taskId', (req, res) => {
+  const task = getTaskForUser(req.params.taskId, req.user.id);
+  if (!task) return res.status(404).json({ error: 'Task not found' });
+
+  res.json({
+    task: { ...taskPayload(task.id), comments: getTaskComments(task.id) },
+  });
+});
+
+router.post('/:taskId/comments', (req, res) => {
+  const task = getTaskForUser(req.params.taskId, req.user.id);
+  if (!task) return res.status(404).json({ error: 'Task not found' });
+
+  const rawContent = req.body?.content;
+  if (typeof rawContent !== 'string' || !rawContent.trim()) {
+    return res.status(400).json({ error: 'Comment content is required' });
+  }
+
+  const info = db
+    .prepare('INSERT INTO comments (task_id, user_id, content) VALUES (?, ?, ?)')
+    .run(task.id, req.user.id, rawContent.trim());
+
+  res.status(201).json({ comment: getComment(info.lastInsertRowid) });
+});
+
 router.patch('/:taskId', (req, res) => {
   const task = getTaskForUser(req.params.taskId, req.user.id);
   if (!task) return res.status(404).json({ error: 'Task not found' });

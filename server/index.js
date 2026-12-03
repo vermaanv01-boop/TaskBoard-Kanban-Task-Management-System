@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import authRoutes from './routes/auth.js';
 import boardRoutes from './routes/boards.js';
 import taskRoutes from './routes/tasks.js';
+import commentRoutes from './routes/comments.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
