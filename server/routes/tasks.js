@@ -155,6 +155,41 @@ router.patch('/:taskId', (req, res) => {
   res.json({ task: taskPayload(task.id) });
 });
 
+router.patch('/:taskId/assignee', (req, res) => {
+  const task = getTaskForUser(req.params.taskId, req.user.id);
+  if (!task) return res.status(404).json({ error: 'Task not found' });
+
+  const sourceColumn = getColumnForUser(task.column_id, req.user.id);
+  if (!sourceColumn) return res.status(404).json({ error: 'Task not found' });
+
+  const raw =
+    req.body?.assigneeId !== undefined ? req.body.assigneeId : req.body?.assignee_id;
+  const assignee = parseAssignee(raw);
+  if (!assignee.provided || assignee.error) {
+    return res.status(400).json({ error: assignee.error || 'Assignee is required' });
+  }
+
+  const assigneeError = validateAssignee(sourceColumn.board_id, assignee.id);
+  if (assigneeError) {
+    return res.status(assigneeError.status).json({ error: assigneeError.error });
+  }
+
+  db.prepare(
+    "UPDATE tasks SET assignee_id = ?, updated_at = datetime('now') WHERE id = ?"
+  ).run(assignee.id, task.id);
+  res.json({ task: taskPayload(task.id) });
+});
+
+router.delete('/:taskId/assignee', (req, res) => {
+  const task = getTaskForUser(req.params.taskId, req.user.id);
+  if (!task) return res.status(404).json({ error: 'Task not found' });
+
+  db.prepare(
+    "UPDATE tasks SET assignee_id = NULL, updated_at = datetime('now') WHERE id = ?"
+  ).run(task.id);
+  res.json({ task: taskPayload(task.id) });
+});
+
 router.patch('/:taskId/move', (req, res) => {
   const task = getTaskForUser(req.params.taskId, req.user.id);
   if (!task) return res.status(404).json({ error: 'Task not found' });
