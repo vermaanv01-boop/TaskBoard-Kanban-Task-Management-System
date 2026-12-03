@@ -193,6 +193,8 @@ function updateTask(req, res) {
 
 router.patch('/:taskId', updateTask);
 router.put('/:taskId', updateTask);
+
+router.patch('/:taskId/assignee', (req, res) => {
   const task = getTaskForUser(req.params.taskId, req.user.id);
   if (!task) return res.status(404).json({ error: 'Task not found' });
 
