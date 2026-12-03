@@ -84,6 +84,7 @@ export const api = {
     request(`/boards/${boardId}/tags/${tagId}`, { method: 'DELETE' }),
 
   createTask: (payload) => request('/tasks', { method: 'POST', body: payload }),
+  getTask: (taskId) => request(`/tasks/${taskId}`),
   updateTask: (taskId, payload) =>
     request(`/tasks/${taskId}`, { method: 'PATCH', body: payload }),
   assignTask: (taskId, assigneeId) =>
