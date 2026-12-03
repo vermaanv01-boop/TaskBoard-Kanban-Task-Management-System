@@ -97,4 +97,8 @@ export const api = {
   moveTask: (taskId, payload) =>
     request(`/tasks/${taskId}/move`, { method: 'PATCH', body: payload }),
   deleteTask: (taskId) => request(`/tasks/${taskId}`, { method: 'DELETE' }),
+  createComment: (taskId, payload) =>
+    request(`/tasks/${taskId}/comments`, { method: 'POST', body: payload }),
+  deleteComment: (commentId) =>
+    request(`/comments/${commentId}`, { method: 'DELETE' }),
 };
