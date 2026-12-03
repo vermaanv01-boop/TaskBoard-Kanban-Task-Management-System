@@ -143,6 +143,12 @@ p {
   border-color: var(--border-strong);
 }
 
+.btn-ghost.active {
+  background: var(--primary-soft);
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
 .btn-danger {
   background: var(--danger);
   color: #fff;
