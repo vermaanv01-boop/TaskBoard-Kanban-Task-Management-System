@@ -6,6 +6,8 @@ import {
   getTaskForUser,
   getTaskTags,
   getTaskAssignee,
+  getTaskComments,
+  getComment,
   isBoardMember,
 } from '../ownership.js';
 
