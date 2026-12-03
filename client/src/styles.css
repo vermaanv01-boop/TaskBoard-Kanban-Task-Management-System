@@ -995,6 +995,11 @@ p {
   border-color: var(--danger);
 }
 
+.task-card.drop-target {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px var(--primary-soft);
+}
+
 .task-card-head {
   display: flex;
   align-items: center;
