@@ -560,8 +560,8 @@ p {
 
 .board-role-owner {
   color: var(--primary);
-  border-color: color-mix(in srgb, var(--primary) 40%, var(--border));
-  background: color-mix(in srgb, var(--primary) 12%, transparent);
+  border-color: var(--primary);
+  background: var(--primary-soft);
 }
 
 .board-role-shared {
