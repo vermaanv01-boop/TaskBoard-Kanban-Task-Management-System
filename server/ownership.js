@@ -6,6 +6,24 @@ export function getBoardMembership(boardId, userId) {
     .get(boardId, userId);
 }
 
+export function isBoardMember(boardId, userId) {
+  return Boolean(
+    db
+      .prepare(
+        `SELECT 1 FROM boards b
+         WHERE b.id = ?
+           AND (
+             b.user_id = ?
+             OR EXISTS (
+               SELECT 1 FROM board_members bm
+               WHERE bm.board_id = b.id AND bm.user_id = ?
+             )
+           )`
+      )
+      .get(boardId, userId, userId)
+  );
+}
+
 export function getOwnedBoard(boardId, userId) {
   return db
     .prepare('SELECT * FROM boards WHERE id = ? AND user_id = ?')

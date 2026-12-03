@@ -59,9 +59,11 @@ db.exec(`
     priority TEXT NOT NULL DEFAULT 'medium' CHECK (priority IN ('low','medium','high','urgent')),
     due_date TEXT,
     position INTEGER NOT NULL DEFAULT 0,
+    assignee_id INTEGER,
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     updated_at TEXT NOT NULL DEFAULT (datetime('now')),
-    FOREIGN KEY (column_id) REFERENCES columns(id) ON DELETE CASCADE
+    FOREIGN KEY (column_id) REFERENCES columns(id) ON DELETE CASCADE,
+    FOREIGN KEY (assignee_id) REFERENCES users(id) ON DELETE SET NULL
   );
 
   CREATE TABLE IF NOT EXISTS task_tags (
@@ -88,6 +90,23 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS idx_tags_board ON tags(board_id);
   CREATE INDEX IF NOT EXISTS idx_board_members_board ON board_members(board_id);
   CREATE INDEX IF NOT EXISTS idx_board_members_user ON board_members(user_id);
+`);
+
+// Backward-compatible migration: databases created before Phase 2 already have
+// a tasks table, so add the nullable assignee column without touching rows.
+function ensureTaskAssigneeColumn() {
+  const columns = db.prepare('PRAGMA table_info(tasks)').all();
+  if (columns.some((column) => column.name === 'assignee_id')) return;
+
+  db.exec(
+    'ALTER TABLE tasks ADD COLUMN assignee_id INTEGER REFERENCES users(id) ON DELETE SET NULL'
+  );
+}
+
+ensureTaskAssigneeColumn();
+
+db.exec(`
+  CREATE INDEX IF NOT EXISTS idx_tasks_assignee ON tasks(assignee_id);
 `);
 
 db.exec(`
