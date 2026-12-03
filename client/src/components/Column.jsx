@@ -39,10 +39,17 @@ export default function Column({
   const handleDragOver = (event) => {
     event.preventDefault();
     event.dataTransfer.dropEffect = 'move';
+    if (!dragOver) setDragOver(true);
+  };
+
+  const handleDragLeave = (event) => {
+    if (event.currentTarget.contains(event.relatedTarget)) return;
+    setDragOver(false);
   };
 
   const handleDrop = (event) => {
     event.preventDefault();
+    setDragOver(false);
     onDropToEnd(column.id);
   };
 
