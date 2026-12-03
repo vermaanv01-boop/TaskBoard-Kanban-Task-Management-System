@@ -85,7 +85,7 @@ router.post('/', (req, res) => {
   const description = String(req.body?.description || '').trim();
   const dueDate = req.body?.due_date ? String(req.body.due_date) : null;
   const tagIds = parseTagIds(req.body?.tagIds);
-  const assignee = parseAssignee(req.body?.assigneeId);
+  const assignee = parseAssignee(getAssigneeInput(req.body));
   if (assignee.error) {
     return res.status(400).json({ error: assignee.error });
   }
@@ -136,7 +136,7 @@ router.patch('/:taskId', (req, res) => {
         : null
       : task.due_date;
   const tagIds = parseTagIds(req.body?.tagIds);
-  const assignee = parseAssignee(req.body?.assigneeId);
+  const assignee = parseAssignee(getAssigneeInput(req.body));
   if (assignee.error) {
     return res.status(400).json({ error: assignee.error });
   }
