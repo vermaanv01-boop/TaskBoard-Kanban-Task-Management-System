@@ -1,3 +1,5 @@
+import { isTaskOverdue } from '../utils/task.js';
+
 const PRIORITY_LABEL = {
   low: 'Low',
   medium: 'Medium',
@@ -12,15 +14,6 @@ function formatDate(value) {
   return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 }
 
-function isOverdue(value) {
-  if (!value) return false;
-  const date = new Date(`${value}T00:00:00`);
-  if (Number.isNaN(date.getTime())) return false;
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  return date < today;
-}
-
 function initialsOf(name = '') {
   return (
     name
@@ -33,7 +26,16 @@ function initialsOf(name = '') {
   );
 }
 
-export default function TaskCard({ task, onEdit, onDragStart, onDragEnd, onDropAt, isDragging }) {
+export default function TaskCard({
+  task,
+  onEdit,
+  onDragStart,
+  onDragEnd,
+  onDropAt,
+  isDragging,
+  isDoneColumn = false,
+}) {
+  const overdue = isTaskOverdue(task.due_date, { isDone: isDoneColumn });
   const handleDragStart = (event) => {
     event.dataTransfer.effectAllowed = 'move';
     event.dataTransfer.setData('text/plain', String(task.id));
@@ -56,7 +58,7 @@ export default function TaskCard({ task, onEdit, onDragStart, onDragEnd, onDropA
 
   return (
     <article
-      className={`task-card${isDragging ? ' is-dragging' : ''}`}
+      className={`task-card${isDragging ? ' is-dragging' : ''}${overdue ? ' overdue' : ''}`}
       draggable
       onDragStart={handleDragStart}
       onDragEnd={onDragEnd}
@@ -68,8 +70,8 @@ export default function TaskCard({ task, onEdit, onDragStart, onDragEnd, onDropA
         <span className={`priority priority-${task.priority}`}>{PRIORITY_LABEL[task.priority]}</span>
         <div className="task-card-meta">
           {task.due_date && (
-            <span className={`due-date${isOverdue(task.due_date) ? ' overdue' : ''}`}>
-              {isOverdue(task.due_date) ? '⚠ ' : ''}
+            <span className={`due-date${overdue ? ' overdue' : ''}`}>
+              {overdue ? '⚠ ' : ''}
               {formatDate(task.due_date)}
             </span>
           )}
