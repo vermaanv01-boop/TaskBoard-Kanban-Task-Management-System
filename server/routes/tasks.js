@@ -25,6 +25,13 @@ function parseAssignee(value) {
   return { provided: true, id };
 }
 
+function getAssigneeInput(body) {
+  if (!body || typeof body !== 'object') return undefined;
+  if (body.assigneeId !== undefined) return body.assigneeId;
+  if (body.assignee_id !== undefined) return body.assignee_id;
+  return undefined;
+}
+
 function validateAssignee(boardId, assigneeId) {
   if (assigneeId === null || assigneeId === undefined) return null;
 
