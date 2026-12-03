@@ -152,10 +152,6 @@ export default function Column({
         )}
       </div>
 
-      <button className="column-add" onClick={() => onAddTask(column.id)}>
-        + Add task
-      </button>
-
       <form className="column-quick-add" onSubmit={handleQuickSubmit}>
         <input
           value={quickTitle}
