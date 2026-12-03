@@ -164,6 +164,40 @@ export default function TaskModal({
     }
   };
 
+  const handleCommentSubmit = async (event) => {
+    event.preventDefault();
+    const content = commentText.trim();
+    if (!content) {
+      setCommentsError('Comment cannot be empty');
+      return;
+    }
+
+    setCommentSubmitting(true);
+    setCommentsError('');
+    try {
+      const data = await api.createComment(task.id, { content });
+      setComments((prev) => [...prev, data.comment]);
+      setCommentText('');
+    } catch (err) {
+      setCommentsError(err.message);
+    } finally {
+      setCommentSubmitting(false);
+    }
+  };
+
+  const handleCommentDelete = async (commentId) => {
+    setDeletingCommentId(commentId);
+    setCommentsError('');
+    try {
+      await api.deleteComment(commentId);
+      setComments((prev) => prev.filter((comment) => comment.id !== commentId));
+    } catch (err) {
+      setCommentsError(err.message);
+    } finally {
+      setDeletingCommentId(null);
+    }
+  };
+
   const footer = confirmDelete ? (
     <>
       <span className="confirm-label">Delete this task?</span>
