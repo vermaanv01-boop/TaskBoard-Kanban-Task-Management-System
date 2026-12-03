@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { api } from '../api';
 import Modal from './Modal.jsx';
 
@@ -9,12 +9,40 @@ const PRIORITIES = [
   { value: 'urgent', label: 'Urgent' },
 ];
 
+function initialsOf(name = '') {
+  return (
+    name
+      .split(' ')
+      .filter(Boolean)
+      .map((part) => part[0])
+      .slice(0, 2)
+      .join('')
+      .toUpperCase() || '?'
+  );
+}
+
+function formatTimestamp(value) {
+  if (!value) return '';
+  const normalized = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(value)
+    ? `${value.replace(' ', 'T')}Z`
+    : value;
+  const date = new Date(normalized);
+  if (Number.isNaN(date.getTime())) return value;
+  return date.toLocaleString(undefined, {
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  });
+}
+
 export default function TaskModal({
   mode,
   task,
   columns,
   tags,
   members = [],
+  currentUserId,
   defaultColumnId,
   onClose,
   onSaved,
