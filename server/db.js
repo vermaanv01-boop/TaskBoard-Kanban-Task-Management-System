@@ -74,6 +74,16 @@ db.exec(`
     FOREIGN KEY (tag_id) REFERENCES tags(id) ON DELETE CASCADE
   );
 
+  CREATE TABLE IF NOT EXISTS comments (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    task_id INTEGER NOT NULL,
+    user_id INTEGER NOT NULL,
+    content TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    FOREIGN KEY (task_id) REFERENCES tasks(id) ON DELETE CASCADE,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+  );
+
   CREATE TABLE IF NOT EXISTS board_members (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     board_id INTEGER NOT NULL,
@@ -88,6 +98,8 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS idx_columns_board ON columns(board_id);
   CREATE INDEX IF NOT EXISTS idx_tasks_column ON tasks(column_id);
   CREATE INDEX IF NOT EXISTS idx_tags_board ON tags(board_id);
+  CREATE INDEX IF NOT EXISTS idx_comments_task ON comments(task_id);
+  CREATE INDEX IF NOT EXISTS idx_comments_user ON comments(user_id);
   CREATE INDEX IF NOT EXISTS idx_board_members_board ON board_members(board_id);
   CREATE INDEX IF NOT EXISTS idx_board_members_user ON board_members(user_id);
 `);

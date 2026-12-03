@@ -109,3 +109,31 @@ export function getTaskAssignee(taskId) {
       .get(taskId) || null
   );
 }
+
+const COMMENT_SELECT = `
+  SELECT cm.id, cm.task_id, cm.user_id, cm.content, cm.created_at,
+         u.name AS author_name
+  FROM comments cm
+  JOIN users u ON u.id = cm.user_id
+`;
+
+function formatComment(row) {
+  if (!row) return null;
+  const { author_name: authorName, ...comment } = row;
+  return {
+    ...comment,
+    author_name: authorName,
+    author: { id: row.user_id, name: authorName },
+  };
+}
+
+export function getTaskComments(taskId) {
+  return db
+    .prepare(`${COMMENT_SELECT} WHERE cm.task_id = ? ORDER BY cm.created_at ASC, cm.id ASC`)
+    .all(taskId)
+    .map(formatComment);
+}
+
+export function getComment(commentId) {
+  return formatComment(db.prepare(`${COMMENT_SELECT} WHERE cm.id = ?`).get(commentId));
+}
