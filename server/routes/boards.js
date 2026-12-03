@@ -80,14 +80,49 @@ router.get('/:boardId', (req, res) => {
     .prepare('SELECT * FROM columns WHERE board_id = ? ORDER BY position, id')
     .all(board.id);
 
+  const assigneeRaw = req.query.assignee ?? req.query.assigneeId;
+  const mineRaw = req.query.mine ?? req.query.myTasks ?? req.query.assignedToMe;
+  let assigneeFilter;
+
+  if (
+    mineRaw !== undefined &&
+    ['true', '1', 'yes'].includes(String(mineRaw).trim().toLowerCase())
+  ) {
+    assigneeFilter = req.user.id;
+  } else if (assigneeRaw !== undefined && String(assigneeRaw).trim() !== '') {
+    const value = String(assigneeRaw).trim().toLowerCase();
+    if (value === 'me') {
+      assigneeFilter = req.user.id;
+    } else if (value === 'unassigned' || value === 'none' || value === 'null') {
+      assigneeFilter = null;
+    } else {
+      const id = Number(value);
+      if (!Number.isInteger(id) || id <= 0) {
+        return res.status(400).json({ error: 'Invalid assignee filter' });
+      }
+      assigneeFilter = id;
+    }
+  }
+
+  const taskFilters = ['c.board_id = ?'];
+  const taskParams = [board.id];
+  if (assigneeFilter === null) {
+    taskFilters.push('t.assignee_id IS NULL');
+  } else if (assigneeFilter !== undefined) {
+    taskFilters.push('t.assignee_id = ?');
+    taskParams.push(assigneeFilter);
+  }
+
   const tasks = db
     .prepare(
-      `SELECT t.* FROM tasks t
+      `SELECT t.*, u.id AS assignee_user_id, u.name AS assignee_name, u.email AS assignee_email
+       FROM tasks t
        JOIN columns c ON c.id = t.column_id
-       WHERE c.board_id = ?
+       LEFT JOIN users u ON u.id = t.assignee_id
+       WHERE ${taskFilters.join(' AND ')}
        ORDER BY t.position, t.id`
     )
-    .all(board.id);
+    .all(...taskParams);
 
   const tagStmt = db.prepare(
     `SELECT tg.id, tg.name, tg.color FROM tags tg
@@ -98,12 +133,18 @@ router.get('/:boardId', (req, res) => {
     .prepare('SELECT * FROM tags WHERE board_id = ? ORDER BY name')
     .all(board.id);
 
-  const tasksWithTags = tasks.map((task) => ({
-    ...task,
-    tags: tagStmt.all(task.id),
-  }));
+  const tasksWithDetails = tasks.map(
+    ({ assignee_user_id, assignee_name, assignee_email, ...task }) => ({
+      ...task,
+      assignee:
+        assignee_user_id === null || assignee_user_id === undefined
+          ? null
+          : { id: assignee_user_id, name: assignee_name, email: assignee_email },
+      tags: tagStmt.all(task.id),
+    })
+  );
 
-  res.json({ board: withMembers(board), columns, tasks: tasksWithTags, tags });
+  res.json({ board: withMembers(board), columns, tasks: tasksWithDetails, tags });
 });
 
 router.patch('/:boardId', (req, res) => {
