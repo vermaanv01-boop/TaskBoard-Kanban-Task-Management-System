@@ -32,6 +32,10 @@ app.use('/api/boards', boardRoutes);
 app.use('/api/tasks', taskRoutes);
 app.use('/api/comments', commentRoutes);
 
+app.put('/api/columns/:columnId', requireAuth, updateColumn);
+app.delete('/api/columns/:columnId', requireAuth, deleteColumn);
+app.post('/api/columns/:columnId/tasks', requireAuth, createTask);
+
 const clientDist = path.join(__dirname, '..', 'client', 'dist');
 if (fs.existsSync(clientDist)) {
   app.use(express.static(clientDist));
