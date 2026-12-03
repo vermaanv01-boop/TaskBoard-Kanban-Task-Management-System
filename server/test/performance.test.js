@@ -55,7 +55,6 @@ test('a board with 100 tasks loads locally within two seconds', async () => {
   const elapsed = performance.now() - started;
 
   assert.equal(res.status, 200, JSON.stringify(res.data));
-  const taskCount = res.data.columns.reduce((total, column) => total + column.tasks.length, 0);
-  assert.equal(taskCount, 100);
+  assert.equal(res.data.tasks.length, 100);
   assert.ok(elapsed < 2000, `board load took ${elapsed.toFixed(1)}ms`);
 });
