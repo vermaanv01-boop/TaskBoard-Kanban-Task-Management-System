@@ -74,7 +74,12 @@ export default function Column({
   };
 
   return (
-    <section className="column" onDragOver={handleDragOver} onDrop={handleDrop}>
+    <section
+      className={`column${dragOver ? ' drop-target' : ''}`}
+      onDragOver={handleDragOver}
+      onDragLeave={handleDragLeave}
+      onDrop={handleDrop}
+    >
       <header className="column-head">
         <span className="column-title">
           {column.title}
