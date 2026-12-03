@@ -86,6 +86,13 @@ export const api = {
   createTask: (payload) => request('/tasks', { method: 'POST', body: payload }),
   updateTask: (taskId, payload) =>
     request(`/tasks/${taskId}`, { method: 'PATCH', body: payload }),
+  assignTask: (taskId, assigneeId) =>
+    request(`/tasks/${taskId}/assignee`, {
+      method: 'PATCH',
+      body: { assigneeId },
+    }),
+  unassignTask: (taskId) =>
+    request(`/tasks/${taskId}/assignee`, { method: 'DELETE' }),
   moveTask: (taskId, payload) =>
     request(`/tasks/${taskId}/move`, { method: 'PATCH', body: payload }),
   deleteTask: (taskId) => request(`/tasks/${taskId}`, { method: 'DELETE' }),
