@@ -143,7 +143,7 @@ router.post('/:taskId/comments', (req, res) => {
   res.status(201).json({ comment: getComment(info.lastInsertRowid) });
 });
 
-router.patch('/:taskId', (req, res) => {
+function updateTask(req, res) {
   const task = getTaskForUser(req.params.taskId, req.user.id);
   if (!task) return res.status(404).json({ error: 'Task not found' });
 
@@ -189,9 +189,10 @@ router.patch('/:taskId', (req, res) => {
 
   update();
   res.json({ task: taskPayload(task.id) });
-});
+}
 
-router.patch('/:taskId/assignee', (req, res) => {
+router.patch('/:taskId', updateTask);
+router.put('/:taskId', updateTask);
   const task = getTaskForUser(req.params.taskId, req.user.id);
   if (!task) return res.status(404).json({ error: 'Task not found' });
 
