@@ -14,6 +14,7 @@ export default function TaskModal({
   task,
   columns,
   tags,
+  members = [],
   defaultColumnId,
   onClose,
   onSaved,
@@ -25,6 +26,12 @@ export default function TaskModal({
     priority: task?.priority || 'medium',
     due_date: task?.due_date || '',
     columnId: task?.column_id || defaultColumnId || columns[0]?.id || '',
+    assigneeId:
+      task?.assignee_id !== undefined && task?.assignee_id !== null
+        ? String(task.assignee_id)
+        : task?.assignee?.id
+          ? String(task.assignee.id)
+          : '',
     tagIds: task?.tags?.map((tag) => tag.id) || [],
   }));
   const [saving, setSaving] = useState(false);
