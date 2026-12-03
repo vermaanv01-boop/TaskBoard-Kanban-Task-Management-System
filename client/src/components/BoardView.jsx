@@ -34,6 +34,8 @@ export default function BoardView({ boardId, onBack }) {
   const [search, setSearch] = useState('');
   const [priorityFilter, setPriorityFilter] = useState('all');
   const [tagFilter, setTagFilter] = useState('all');
+  const [assigneeFilter, setAssigneeFilter] = useState('all');
+  const [myTasks, setMyTasks] = useState(false);
 
   const [dragTask, setDragTask] = useState(null);
   const [taskModal, setTaskModal] = useState(null);
