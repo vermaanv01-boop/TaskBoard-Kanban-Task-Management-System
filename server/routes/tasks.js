@@ -59,7 +59,7 @@ function setTaskTags(taskId, tagIds, boardId) {
 function taskPayload(taskId) {
   const task = db.prepare('SELECT * FROM tasks WHERE id = ?').get(taskId);
   if (!task) return null;
-  return { ...task, tags: getTaskTags(taskId) };
+  return { ...task, assignee: getTaskAssignee(taskId), tags: getTaskTags(taskId) };
 }
 
 router.post('/', (req, res) => {
@@ -78,6 +78,15 @@ router.post('/', (req, res) => {
   const description = String(req.body?.description || '').trim();
   const dueDate = req.body?.due_date ? String(req.body.due_date) : null;
   const tagIds = parseTagIds(req.body?.tagIds);
+  const assignee = parseAssignee(req.body?.assigneeId);
+  if (assignee.error) {
+    return res.status(400).json({ error: assignee.error });
+  }
+
+  const assigneeError = validateAssignee(column.board_id, assignee.id);
+  if (assigneeError) {
+    return res.status(assigneeError.status).json({ error: assigneeError.error });
+  }
 
   const { next } = db
     .prepare('SELECT COALESCE(MAX(position), -1) + 1 AS next FROM tasks WHERE column_id = ?')
@@ -86,10 +95,10 @@ router.post('/', (req, res) => {
   const create = db.transaction(() => {
     const info = db
       .prepare(
-        `INSERT INTO tasks (column_id, title, description, priority, due_date, position)
-         VALUES (?, ?, ?, ?, ?, ?)`
+        `INSERT INTO tasks (column_id, title, description, priority, due_date, position, assignee_id)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`
       )
-      .run(column.id, title, description, priority, dueDate, next);
+      .run(column.id, title, description, priority, dueDate, next, assignee.id ?? null);
     setTaskTags(info.lastInsertRowid, tagIds, column.board_id);
     return info.lastInsertRowid;
   });
@@ -120,12 +129,25 @@ router.patch('/:taskId', (req, res) => {
         : null
       : task.due_date;
   const tagIds = parseTagIds(req.body?.tagIds);
+  const assignee = parseAssignee(req.body?.assigneeId);
+  if (assignee.error) {
+    return res.status(400).json({ error: assignee.error });
+  }
+
+  const assigneeError = assignee.provided
+    ? validateAssignee(sourceColumn.board_id, assignee.id)
+    : null;
+  if (assigneeError) {
+    return res.status(assigneeError.status).json({ error: assigneeError.error });
+  }
+
+  const assigneeId = assignee.provided ? assignee.id : task.assignee_id;
 
   const update = db.transaction(() => {
     db.prepare(
       `UPDATE tasks SET title = ?, description = ?, priority = ?, due_date = ?,
-       updated_at = datetime('now') WHERE id = ?`
-    ).run(title, description, priority, dueDate, task.id);
+       assignee_id = ?, updated_at = datetime('now') WHERE id = ?`
+    ).run(title, description, priority, dueDate, assigneeId, task.id);
     setTaskTags(task.id, tagIds, sourceColumn.board_id);
   });
 
