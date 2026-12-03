@@ -132,5 +132,5 @@ first, with `author_name` and `author`.
 
 ## Health check
 
-`GET /health` (outside the `/api` prefix is not used; use `/api/health`) returns
-`{ "status": "ok", "time": "..." }` without authentication.
+`GET /health` on the API base URL (that is, `http://localhost:4000/api/health`)
+returns `{ "status": "ok", "time": "..." }` without authentication.
