@@ -36,7 +36,12 @@ function BoardCard({ board, index, isOwner, onOpen, onRequestDelete }) {
         ))}
       </div>
       <div className="board-card-foot">
-        <span className="muted">{board.taskCount} tasks</span>
+        <div className="board-foot-left">
+          <span className={`board-role board-role-${isOwner ? 'owner' : 'shared'}`}>
+            {isOwner ? 'Owned' : 'Shared'}
+          </span>
+          <span className="muted">{board.taskCount} tasks</span>
+        </div>
         <span className="board-open">Open →</span>
       </div>
     </article>
