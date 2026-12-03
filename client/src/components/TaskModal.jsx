@@ -327,6 +327,82 @@ export default function TaskModal({
 
         {error && <div className="form-error">{error}</div>}
       </form>
+
+      {mode === 'edit' && (
+        <section className="comments-section">
+          <div className="comments-head">
+            <h3>Comments</h3>
+            {!commentsLoading && <span className="comments-count">{comments.length}</span>}
+          </div>
+
+          {commentsLoading ? (
+            <div className="comments-state">
+              <div className="spinner small-spinner" />
+              <span>Loading comments…</span>
+            </div>
+          ) : (
+            <>
+              {comments.length === 0 ? (
+                <p className="muted small">No comments yet. Start the conversation.</p>
+              ) : (
+                <div className="comment-list">
+                  {comments.map((comment) => {
+                    const authorName = comment.author_name || comment.author?.name || 'Unknown';
+                    const isOwn = String(comment.user_id) === String(currentUserId);
+                    return (
+                      <article className="comment" key={comment.id}>
+                        <span className="comment-avatar">{initialsOf(authorName)}</span>
+                        <div className="comment-body">
+                          <div className="comment-head">
+                            <span className="comment-author">{authorName}</span>
+                            <time className="comment-time" dateTime={comment.created_at}>
+                              {formatTimestamp(comment.created_at)}
+                            </time>
+                            {isOwn && (
+                              <button
+                                type="button"
+                                className="comment-delete"
+                                onClick={() => handleCommentDelete(comment.id)}
+                                disabled={deletingCommentId === comment.id}
+                              >
+                                {deletingCommentId === comment.id ? 'Deleting…' : 'Delete'}
+                              </button>
+                            )}
+                          </div>
+                          <p className="comment-content">{comment.content}</p>
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+              )}
+            </>
+          )}
+
+          {commentsError && <div className="form-error">{commentsError}</div>}
+
+          <form className="comment-form" onSubmit={handleCommentSubmit}>
+            <label className="field">
+              <span>Add a comment</span>
+              <textarea
+                value={commentText}
+                onChange={(event) => setCommentText(event.target.value)}
+                placeholder="Write a comment…"
+                rows={3}
+              />
+            </label>
+            <div className="comment-form-actions">
+              <button
+                type="submit"
+                className="btn btn-primary btn-sm"
+                disabled={commentSubmitting || !commentText.trim()}
+              >
+                {commentSubmitting ? 'Posting…' : 'Post comment'}
+              </button>
+            </div>
+          </form>
+        </section>
+      )}
     </Modal>
   );
 }
