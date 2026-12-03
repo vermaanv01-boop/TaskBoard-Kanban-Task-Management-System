@@ -306,6 +306,10 @@ export default function BoardView({ boardId, onBack }) {
   const isOwner = currentMembership
     ? currentMembership.role === 'owner'
     : String(board?.user_id) === String(user?.id);
+  const doneColumn =
+    columns.find((column) => column.title.trim().toLowerCase() === 'done') ||
+    columns[columns.length - 1];
+  const doneColumnId = doneColumn?.id;
 
   return (
     <main className="board-page">
