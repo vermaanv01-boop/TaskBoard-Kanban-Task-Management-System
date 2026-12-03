@@ -66,6 +66,7 @@ export default function TaskModal({
         description: form.description.trim(),
         priority: form.priority,
         due_date: form.due_date || null,
+        assigneeId: form.assigneeId === '' ? null : Number(form.assigneeId),
         tagIds: form.tagIds,
       };
 
