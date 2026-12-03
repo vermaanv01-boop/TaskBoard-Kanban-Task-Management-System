@@ -80,7 +80,8 @@ router.get('/:boardId', (req, res) => {
     .prepare('SELECT * FROM columns WHERE board_id = ? ORDER BY position, id')
     .all(board.id);
 
-  const assigneeRaw = req.query.assignee ?? req.query.assigneeId;
+  const assigneeRaw =
+    req.query.assignee ?? req.query.assigneeId ?? req.query.assignee_id;
   const mineRaw = req.query.mine ?? req.query.myTasks ?? req.query.assignedToMe;
   let assigneeFilter;
 
