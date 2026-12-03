@@ -243,6 +243,8 @@ export default function BoardView({ boardId, onBack }) {
     setSearch('');
     setPriorityFilter('all');
     setTagFilter('all');
+    setAssigneeFilter('all');
+    setMyTasks(false);
   };
 
   if (loading) {
