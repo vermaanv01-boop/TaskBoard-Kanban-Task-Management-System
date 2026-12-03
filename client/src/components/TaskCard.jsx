@@ -66,12 +66,23 @@ export default function TaskCard({ task, onEdit, onDragStart, onDragEnd, onDropA
     >
       <div className="task-card-head">
         <span className={`priority priority-${task.priority}`}>{PRIORITY_LABEL[task.priority]}</span>
-        {task.due_date && (
-          <span className={`due-date${isOverdue(task.due_date) ? ' overdue' : ''}`}>
-            {isOverdue(task.due_date) ? '⚠ ' : ''}
-            {formatDate(task.due_date)}
-          </span>
-        )}
+        <div className="task-card-meta">
+          {task.due_date && (
+            <span className={`due-date${isOverdue(task.due_date) ? ' overdue' : ''}`}>
+              {isOverdue(task.due_date) ? '⚠ ' : ''}
+              {formatDate(task.due_date)}
+            </span>
+          )}
+          {task.assignee && (
+            <span
+              className="task-assignee"
+              title={`Assigned to ${task.assignee.name}`}
+              aria-label={`Assigned to ${task.assignee.name}`}
+            >
+              {initialsOf(task.assignee.name)}
+            </span>
+          )}
+        </div>
       </div>
 
       <h4 className="task-title">{task.title}</h4>
