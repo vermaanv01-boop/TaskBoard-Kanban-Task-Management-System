@@ -795,6 +795,16 @@ p {
   min-height: 120px;
 }
 
+.column.drop-target {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+}
+
+.column.drop-target .column-empty {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
 .column-head {
   display: flex;
   align-items: center;
