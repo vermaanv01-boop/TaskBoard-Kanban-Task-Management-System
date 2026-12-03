@@ -48,7 +48,16 @@ export const api = {
   me: () => request('/auth/me'),
 
   listBoards: () => request('/boards'),
-  getBoard: (boardId) => request(`/boards/${boardId}`),
+  getBoard: (boardId, filters = {}) => {
+    const params = new URLSearchParams();
+    Object.entries(filters).forEach(([key, value]) => {
+      if (value !== undefined && value !== null && value !== '') {
+        params.set(key, value);
+      }
+    });
+    const query = params.toString();
+    return request(`/boards/${boardId}${query ? `?${query}` : ''}`);
+  },
   createBoard: (payload) => request('/boards', { method: 'POST', body: payload }),
   updateBoard: (boardId, payload) =>
     request(`/boards/${boardId}`, { method: 'PATCH', body: payload }),
