@@ -90,13 +90,26 @@ export default function BoardView({ boardId, onBack }) {
       }
       if (priorityFilter !== 'all' && task.priority !== priorityFilter) return;
       if (tagFilter !== 'all' && !task.tags?.some((tag) => tag.id === Number(tagFilter))) return;
+      if (myTasks && String(task.assignee_id) !== String(user?.id)) return;
+      if (assigneeFilter === 'unassigned') {
+        if (task.assignee_id !== null && task.assignee_id !== undefined) return;
+      } else if (
+        assigneeFilter !== 'all' &&
+        String(task.assignee_id) !== String(assigneeFilter)
+      ) {
+        return;
+      }
       ids.add(task.id);
     });
     return ids;
-  }, [orderedTasks, search, priorityFilter, tagFilter]);
+  }, [orderedTasks, search, priorityFilter, tagFilter, assigneeFilter, myTasks, user?.id]);
 
   const filtersActive =
-    search.trim() !== '' || priorityFilter !== 'all' || tagFilter !== 'all';
+    search.trim() !== '' ||
+    priorityFilter !== 'all' ||
+    tagFilter !== 'all' ||
+    assigneeFilter !== 'all' ||
+    myTasks;
 
   const fullColumnTasks = useCallback(
     (columnId) => orderedTasks.filter((task) => task.column_id === columnId),
