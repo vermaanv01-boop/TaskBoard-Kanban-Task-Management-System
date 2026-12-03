@@ -169,8 +169,7 @@ router.patch('/:taskId/assignee', (req, res) => {
   const sourceColumn = getColumnForUser(task.column_id, req.user.id);
   if (!sourceColumn) return res.status(404).json({ error: 'Task not found' });
 
-  const raw =
-    req.body?.assigneeId !== undefined ? req.body.assigneeId : req.body?.assignee_id;
+  const raw = getAssigneeInput(req.body);
   const assignee = parseAssignee(raw);
   if (!assignee.provided || assignee.error) {
     return res.status(400).json({ error: assignee.error || 'Assignee is required' });
