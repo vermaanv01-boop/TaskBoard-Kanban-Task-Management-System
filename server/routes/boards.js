@@ -266,10 +266,9 @@ export function updateColumn(req, res) {
       const index = Math.max(0, Math.min(position, siblings.length));
       siblings.splice(index, 0, { id: column.id });
 
-      const update = db.prepare('UPDATE columns SET title = ?, position = ? WHERE id = ?');
-      siblings.forEach((sibling, idx) => {
-        update.run(sibling.id === column.id ? title : column.title, idx, sibling.id);
-      });
+      db.prepare('UPDATE columns SET title = ? WHERE id = ?').run(title, column.id);
+      const updatePosition = db.prepare('UPDATE columns SET position = ? WHERE id = ?');
+      siblings.forEach((sibling, idx) => updatePosition.run(idx, sibling.id));
       return;
     }
 
