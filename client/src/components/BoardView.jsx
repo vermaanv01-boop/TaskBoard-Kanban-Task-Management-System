@@ -190,11 +190,7 @@ export default function BoardView({ boardId, onBack }) {
     setColumns(nextColumns);
 
     try {
-      await Promise.all(
-        nextColumns.map((column) =>
-          api.updateColumn(boardId, column.id, { position: column.position })
-        )
-      );
+      await api.updateColumn(boardId, columnId, { position: target });
     } catch (err) {
       setError(err.message);
       await loadBoard();
