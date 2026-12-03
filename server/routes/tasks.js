@@ -71,8 +71,8 @@ function taskPayload(taskId) {
   return { ...task, assignee: getTaskAssignee(taskId), tags: getTaskTags(taskId) };
 }
 
-router.post('/', (req, res) => {
-  const columnId = Number(req.body?.columnId);
+export function createTask(req, res) {
+  const columnId = Number(req.params.columnId ?? req.body?.columnId);
   if (!Number.isInteger(columnId)) {
     return res.status(400).json({ error: 'Column is required' });
   }
