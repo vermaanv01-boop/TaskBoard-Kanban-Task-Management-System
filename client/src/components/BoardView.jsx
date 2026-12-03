@@ -361,6 +361,36 @@ export default function BoardView({ boardId, onBack }) {
             ))}
           </select>
 
+          <select
+            className="filter-select"
+            value={assigneeFilter}
+            onChange={(event) => {
+              setAssigneeFilter(event.target.value);
+              setMyTasks(false);
+            }}
+            title="Filter by assignee"
+          >
+            <option value="all">All assignees</option>
+            <option value="unassigned">Unassigned</option>
+            {members.map((member) => (
+              <option key={member.id} value={member.id}>
+                {member.name}
+              </option>
+            ))}
+          </select>
+
+          <button
+            className={`btn btn-ghost${myTasks ? ' active' : ''}`}
+            onClick={() => {
+              setMyTasks((prev) => !prev);
+              setAssigneeFilter('all');
+            }}
+            aria-pressed={myTasks}
+            title="Show only tasks assigned to me"
+          >
+            My tasks
+          </button>
+
           <button className="btn btn-ghost" onClick={() => setTagManagerOpen(true)}>
             Labels
           </button>
