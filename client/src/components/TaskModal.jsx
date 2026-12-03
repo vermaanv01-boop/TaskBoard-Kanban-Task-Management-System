@@ -66,6 +66,40 @@ export default function TaskModal({
   const [error, setError] = useState('');
   const [confirmDelete, setConfirmDelete] = useState(false);
 
+  const [comments, setComments] = useState([]);
+  const [commentsLoading, setCommentsLoading] = useState(mode === 'edit');
+  const [commentsError, setCommentsError] = useState('');
+  const [commentText, setCommentText] = useState('');
+  const [commentSubmitting, setCommentSubmitting] = useState(false);
+  const [deletingCommentId, setDeletingCommentId] = useState(null);
+
+  useEffect(() => {
+    if (mode !== 'edit' || !task?.id) {
+      setCommentsLoading(false);
+      return undefined;
+    }
+
+    let active = true;
+    setCommentsLoading(true);
+    setCommentsError('');
+    api
+      .getTask(task.id)
+      .then((data) => {
+        if (!active) return;
+        setComments(data?.task?.comments || []);
+      })
+      .catch((err) => {
+        if (active) setCommentsError(err.message);
+      })
+      .finally(() => {
+        if (active) setCommentsLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [mode, task?.id]);
+
   const update = (field) => (event) => {
     const value = event.target.value;
     setForm((prev) => ({ ...prev, [field]: value }));
