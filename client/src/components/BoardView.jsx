@@ -459,6 +459,7 @@ export default function BoardView({ boardId, onBack }) {
           task={taskModal.task}
           columns={columns}
           tags={tags}
+          members={members}
           defaultColumnId={taskModal.columnId}
           onClose={() => setTaskModal(null)}
           onSaved={handleTaskSaved}
