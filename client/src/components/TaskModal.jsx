@@ -175,6 +175,18 @@ export default function TaskModal({
             <input type="date" value={form.due_date} onChange={update('due_date')} />
           </label>
 
+          <label className="field">
+            <span>Assignee</span>
+            <select value={form.assigneeId} onChange={update('assigneeId')}>
+              <option value="">Unassigned</option>
+              {members.map((member) => (
+                <option key={member.id} value={member.id}>
+                  {member.name}
+                </option>
+              ))}
+            </select>
+          </label>
+
           {columns.length > 0 && (
             <label className="field">
               <span>Column</span>
