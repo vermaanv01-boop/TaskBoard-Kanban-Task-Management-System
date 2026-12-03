@@ -47,6 +47,92 @@ function boardSummary(board) {
   return { ...board, columns: counts, taskCount: total, members: boardMembers(board.id) };
 }
 
+const TASK_PRIORITIES = ['low', 'medium', 'high', 'urgent'];
+
+function boardTasks(board, req) {
+  const assigneeRaw =
+    req.query.assignee ?? req.query.assigneeId ?? req.query.assignee_id;
+  const mineRaw = req.query.mine ?? req.query.myTasks ?? req.query.assignedToMe;
+  let assigneeFilter;
+
+  if (
+    mineRaw !== undefined &&
+    ['true', '1', 'yes'].includes(String(mineRaw).trim().toLowerCase())
+  ) {
+    assigneeFilter = req.user.id;
+  } else if (assigneeRaw !== undefined && String(assigneeRaw).trim() !== '') {
+    const value = String(assigneeRaw).trim().toLowerCase();
+    if (value === 'me') {
+      assigneeFilter = req.user.id;
+    } else if (value === 'unassigned' || value === 'none' || value === 'null') {
+      assigneeFilter = null;
+    } else {
+      const id = Number(value);
+      if (!Number.isInteger(id) || id <= 0) {
+        return { error: 'Invalid assignee filter' };
+      }
+      assigneeFilter = id;
+    }
+  }
+
+  const query = String(req.query.q ?? req.query.search ?? req.query.keyword ?? '').trim();
+  const priorityRaw = String(req.query.priority ?? '').trim().toLowerCase();
+  let priority;
+  if (priorityRaw && priorityRaw !== 'all') {
+    if (!TASK_PRIORITIES.includes(priorityRaw)) {
+      return { error: 'Invalid priority filter' };
+    }
+    priority = priorityRaw;
+  }
+
+  const taskFilters = ['c.board_id = ?'];
+  const taskParams = [board.id];
+  if (assigneeFilter === null) {
+    taskFilters.push('t.assignee_id IS NULL');
+  } else if (assigneeFilter !== undefined) {
+    taskFilters.push('t.assignee_id = ?');
+    taskParams.push(assigneeFilter);
+  }
+  if (priority) {
+    taskFilters.push('t.priority = ?');
+    taskParams.push(priority);
+  }
+  if (query) {
+    taskFilters.push("(t.title LIKE ? OR COALESCE(t.description, '') LIKE ?)");
+    taskParams.push(`%${query}%`, `%${query}%`);
+  }
+
+  const tasks = db
+    .prepare(
+      `SELECT t.*, u.id AS assignee_user_id, u.name AS assignee_name, u.email AS assignee_email
+       FROM tasks t
+       JOIN columns c ON c.id = t.column_id
+       LEFT JOIN users u ON u.id = t.assignee_id
+       WHERE ${taskFilters.join(' AND ')}
+       ORDER BY t.position, t.id`
+    )
+    .all(...taskParams);
+
+  const tagStmt = db.prepare(
+    `SELECT tg.id, tg.name, tg.color FROM tags tg
+     JOIN task_tags tt ON tt.tag_id = tg.id
+     WHERE tt.task_id = ? ORDER BY tg.name`
+  );
+
+  return {
+    tasks: tasks.map(
+      ({ assignee_user_id, assignee_name, assignee_email, ...task }) => ({
+        ...task,
+        assignee:
+          assignee_user_id === null || assignee_user_id === undefined
+            ? null
+            : { id: assignee_user_id, name: assignee_name, email: assignee_email },
+        tags: tagStmt.all(task.id),
+      })
+    ),
+  };
+}
+
 router.get('/', (req, res) => {
   const boards = db
     .prepare(
