@@ -80,7 +80,7 @@ db.exec(`
     user_id INTEGER NOT NULL,
     content TEXT NOT NULL,
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
-    FOREIGN KEY (task_id) REFERENCES tasks(id) ON DELETE CASCADE,
+    FOREIGN KEY (task_id) REFERENCES tasks(id) ON DELETE CASC
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
   );
 
@@ -104,8 +104,7 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS idx_board_members_user ON board_members(user_id);
 `);
 
-// Backward-compatible migration: databases created before Phase 2 already have
-// a tasks table, so add the nullable assignee column without touching rows.
+
 function ensureTaskAssigneeColumn() {
   const columns = db.prepare('PRAGMA table_info(tasks)').all();
   if (columns.some((column) => column.name === 'assignee_id')) return;
