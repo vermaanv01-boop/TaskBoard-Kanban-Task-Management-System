@@ -84,3 +84,4 @@ erDiagram
 - Boards cascade-delete their members, columns, tags and (through columns) tasks. Tasks cascade-delete their tags links and comments.
 - `tasks.assignee_id` is nullable and uses `ON DELETE SET NULL`; removing a member also clears their assignments on that board in application code.
 - `columns.position` and `tasks.position` are zero-based integers. Ordering is renumbered within a transaction whenever a move occurs.
+     
