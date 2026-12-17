@@ -1,0 +1,14 @@
+$kind: http-request
+url: "{{baseUrl}}/tasks/{{taskId}}/move"
+method: PATCH
+headers:
+  Authorization: Bearer {{token}}
+  Content-Type: application/json
+body:
+  type: text
+  content: |-
+    {
+      "columnId": {{secondColumnId}},
+      "position": 0
+    }
+order: 7000

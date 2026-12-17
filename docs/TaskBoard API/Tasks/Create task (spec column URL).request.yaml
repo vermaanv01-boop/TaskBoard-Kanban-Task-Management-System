@@ -1,0 +1,13 @@
+$kind: http-request
+url: "{{baseUrl}}/columns/{{columnId}}/tasks"
+method: POST
+headers:
+  Authorization: Bearer {{token}}
+  Content-Type: application/json
+body:
+  type: text
+  content: |-
+    {
+      "title": "Task created through /api/columns/:id/tasks"
+    }
+order: 2000

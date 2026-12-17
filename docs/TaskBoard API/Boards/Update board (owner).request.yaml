@@ -1,0 +1,14 @@
+$kind: http-request
+url: "{{baseUrl}}/boards/{{boardId}}"
+method: PUT
+headers:
+  Authorization: Bearer {{token}}
+  Content-Type: application/json
+body:
+  type: text
+  content: |-
+    {
+      "title": "Postman Board Renamed",
+      "description": "Updated through PUT"
+    }
+order: 4000

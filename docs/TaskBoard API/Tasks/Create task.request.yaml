@@ -1,0 +1,24 @@
+$kind: http-request
+url: "{{baseUrl}}/tasks"
+method: POST
+headers:
+  Authorization: Bearer {{token}}
+  Content-Type: application/json
+body:
+  type: text
+  content: |-
+    {
+      "columnId": {{columnId}},
+      "title": "Postman task",
+      "description": "Created through the API",
+      "priority": "high",
+      "due_date": "2026-12-31",
+      "assigneeId": {{userId}}
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      if (pm.response.code === 201) {
+        pm.collectionVariables.set('taskId', pm.response.json().task.id);
+      }
+order: 1000

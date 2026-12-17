@@ -1,0 +1,12 @@
+$kind: collection
+description: TaskBoard Kanban API collection. Run Login or Register first; the token and common ids are saved to collection variables.
+variables:
+  baseUrl: http://localhost:4000/api
+  token: ""
+  boardId: ""
+  columnId: ""
+  secondColumnId: ""
+  taskId: ""
+  commentId: ""
+  userId: ""
+  memberEmail: alan@taskboard.local

@@ -1,0 +1,20 @@
+$kind: http-request
+url: "{{baseUrl}}/boards"
+method: POST
+headers:
+  Authorization: Bearer {{token}}
+  Content-Type: application/json
+body:
+  type: text
+  content: |-
+    {
+      "title": "Postman Board",
+      "description": "Created from the collection"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      if (pm.response.code === 201) {
+        pm.collectionVariables.set('boardId', pm.response.json().board.id);
+      }
+order: 2000

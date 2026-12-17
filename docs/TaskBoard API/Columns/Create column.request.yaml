@@ -1,0 +1,19 @@
+$kind: http-request
+url: "{{baseUrl}}/boards/{{boardId}}/columns"
+method: POST
+headers:
+  Authorization: Bearer {{token}}
+  Content-Type: application/json
+body:
+  type: text
+  content: |-
+    {
+      "title": "Review"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      if (pm.response.code === 201) {
+        pm.collectionVariables.set('columnId', pm.response.json().column.id);
+      }
+order: 1000

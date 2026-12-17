@@ -1,0 +1,14 @@
+$kind: http-request
+url: "{{baseUrl}}/columns/{{columnId}}"
+method: PUT
+headers:
+  Authorization: Bearer {{token}}
+  Content-Type: application/json
+body:
+  type: text
+  content: |-
+    {
+      "title": "In Review",
+      "position": 1
+    }
+order: 2000

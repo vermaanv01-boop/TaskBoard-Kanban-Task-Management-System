@@ -1,0 +1,6 @@
+$kind: http-request
+url: "{{baseUrl}}/columns/{{columnId}}"
+method: DELETE
+headers:
+  Authorization: Bearer {{token}}
+order: 3000

@@ -1,0 +1,6 @@
+$kind: http-request
+url: "{{baseUrl}}/tasks/{{taskId}}/assignee"
+method: DELETE
+headers:
+  Authorization: Bearer {{token}}
+order: 6000

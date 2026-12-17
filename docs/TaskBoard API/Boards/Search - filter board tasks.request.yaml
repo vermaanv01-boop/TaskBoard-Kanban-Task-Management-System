@@ -1,0 +1,11 @@
+$kind: http-request
+name: Search / filter board tasks
+url: "{{baseUrl}}/boards/{{boardId}}/tasks?q=login&priority=high&assignee=me"
+method: GET
+headers:
+  Authorization: Bearer {{token}}
+queryParams:
+  q: login
+  priority: high
+  assignee: me
+order: 7000

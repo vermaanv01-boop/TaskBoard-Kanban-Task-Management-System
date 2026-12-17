@@ -1,0 +1,19 @@
+$kind: http-request
+url: "{{baseUrl}}/tasks/{{taskId}}/comments"
+method: POST
+headers:
+  Authorization: Bearer {{token}}
+  Content-Type: application/json
+body:
+  type: text
+  content: |-
+    {
+      "content": "Looks good to me."
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      if (pm.response.code === 201) {
+        pm.collectionVariables.set('commentId', pm.response.json().comment.id);
+      }
+order: 1000

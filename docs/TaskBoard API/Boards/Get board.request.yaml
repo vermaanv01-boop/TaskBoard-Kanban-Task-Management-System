@@ -1,0 +1,14 @@
+$kind: http-request
+url: "{{baseUrl}}/boards/{{boardId}}"
+method: GET
+headers:
+  Authorization: Bearer {{token}}
+scripts:
+  - type: afterResponse
+    code: |-
+      if (pm.response.code === 200) {
+        const data = pm.response.json();
+        if (data.columns[0]) pm.collectionVariables.set('columnId', data.columns[0].id);
+        if (data.columns[1]) pm.collectionVariables.set('secondColumnId', data.columns[1].id);
+      }
+order: 3000

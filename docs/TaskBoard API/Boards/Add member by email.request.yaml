@@ -1,0 +1,13 @@
+$kind: http-request
+url: "{{baseUrl}}/boards/{{boardId}}/members"
+method: POST
+headers:
+  Authorization: Bearer {{token}}
+  Content-Type: application/json
+body:
+  type: text
+  content: |-
+    {
+      "email": "{{memberEmail}}"
+    }
+order: 5000

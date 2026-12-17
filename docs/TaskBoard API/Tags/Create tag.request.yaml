@@ -1,0 +1,14 @@
+$kind: http-request
+url: "{{baseUrl}}/boards/{{boardId}}/tags"
+method: POST
+headers:
+  Authorization: Bearer {{token}}
+  Content-Type: application/json
+body:
+  type: text
+  content: |-
+    {
+      "name": "API",
+      "color": "#0ea5e9"
+    }
+order: 1000

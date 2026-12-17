@@ -1,0 +1,13 @@
+# Use this workspace to collaborate
+workspace:
+  id: 77398268-9679-46f8-8edf-9c5de6d1761d
+
+localResources:
+  collections:
+    - ../docs/TaskBoard API
+
+# Each entry here maps a local resource to one or more corresponding objects in Postman Cloud
+
+cloudResources:
+  collections:
+    ../docs/TaskBoard API: d6b2c9f1-6d54-4f0e-9c8a-taskboard01
