@@ -1,9 +1,9 @@
-import { useState } from 'react';
+﻿import { useState } from 'react';
 import { useAuth } from '../context/AuthContext.jsx';
 
-export default function AuthPage() {
+export default function AuthPage({ initialMode = 'login', onBack }) {
   const { login, register } = useAuth();
-  const [mode, setMode] = useState('login');
+  const [mode, setMode] = useState(initialMode);
   const [form, setForm] = useState({ name: '', email: '', password: '' });
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -39,6 +39,12 @@ export default function AuthPage() {
   return (
     <div className="auth-page">
       <div className="auth-hero">
+        {onBack && (
+          <button className="auth-back" type="button" onClick={onBack}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5m6-5-5 5 5 5" /></svg>
+            Back to home
+          </button>
+        )}
         <div className="auth-brand">
           <span className="brand-mark large" aria-hidden="true">
             <span />
@@ -47,26 +53,40 @@ export default function AuthPage() {
           </span>
           <span>TaskBoard</span>
         </div>
-        <h1>Organize work, ship faster.</h1>
-        <p>
-          A focused Kanban board with drag &amp; drop, labels, priorities and search.
-          Plan your work in columns and watch it move to done.
+        <p className="auth-hero-eyebrow">Your work, beautifully organized</p>
+        <h1>Organize work.<br />Achieve more.</h1>
+        <p className="auth-hero-lead">
+          A calm Kanban workspace for planning projects, tracking progress, and helping your team
+          move from idea to done.
         </p>
         <ul className="auth-points">
-          <li>Multiple boards for every project</li>
-          <li>Colored labels and priorities</li>
-          <li>Instant search and filtering</li>
-          <li>Light and dark themes</li>
+          <li>Boards and columns for every project</li>
+          <li>Priorities, due dates, labels, and search</li>
+          <li>Assignments and comments for teamwork</li>
+          <li>Clean, responsive light and dark themes</li>
         </ul>
+        <div className="auth-hero-note">
+          <div className="auth-hero-avatars" aria-hidden="true">
+            <span>AL</span><span>MR</span><span>SK</span>
+          </div>
+          <span>Trusted by teams who like clarity.</span>
+        </div>
       </div>
 
       <div className="auth-panel">
         <div className="auth-card">
-          <h2>{isRegister ? 'Create your account' : 'Welcome back'}</h2>
+          {onBack && (
+            <button className="auth-back auth-back-mobile" type="button" onClick={onBack}>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5m6-5-5 5 5 5" /></svg>
+              Home
+            </button>
+          )}
+          <p className="auth-card-kicker">{isRegister ? 'Get started' : 'Welcome back'}</p>
+          <h2>{isRegister ? 'Create your account' : 'Log in to TaskBoard'}</h2>
           <p className="muted">
             {isRegister
-              ? 'Start planning in less than a minute.'
-              : 'Log in to continue to your boards.'}
+              ? 'Start planning your work in less than a minute.'
+              : 'Pick up right where you left off.'}
           </p>
 
           <form onSubmit={handleSubmit} className="form">
@@ -111,8 +131,8 @@ export default function AuthPage() {
 
             {error && <div className="form-error">{error}</div>}
 
-            <button className="btn btn-primary btn-block" type="submit" disabled={submitting}>
-              {submitting ? 'Please wait…' : isRegister ? 'Create account' : 'Log in'}
+            <button className="btn btn-primary btn-block auth-submit" type="submit" disabled={submitting}>
+              {submitting ? 'Please wait...' : isRegister ? 'Create account' : 'Log in'}
             </button>
           </form>
 
