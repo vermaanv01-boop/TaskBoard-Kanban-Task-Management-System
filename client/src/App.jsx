@@ -1,6 +1,7 @@
-import { useState } from 'react';
+﻿import { useState } from 'react';
 import { useAuth } from './context/AuthContext.jsx';
 import Header from './components/Header.jsx';
+import LandingPage from './components/LandingPage.jsx';
 import AuthPage from './components/AuthPage.jsx';
 import BoardList from './components/BoardList.jsx';
 import BoardView from './components/BoardView.jsx';
@@ -8,6 +9,7 @@ import BoardView from './components/BoardView.jsx';
 export default function App() {
   const { user, loading } = useAuth();
   const [activeBoardId, setActiveBoardId] = useState(null);
+  const [authView, setAuthView] = useState(null); // null | 'login' | 'register'
 
   if (loading) {
     return (
@@ -17,12 +19,26 @@ export default function App() {
           <span />
           <span />
         </div>
-        <p>Loading TaskBoard…</p>
+        <p>Loading TaskBoard...</p>
       </div>
     );
   }
 
-  if (!user) return <AuthPage />;
+  if (!user) {
+    if (!authView) {
+      return (
+        <LandingPage
+          onGetStarted={() => setAuthView('register')}
+          onLogin={() => setAuthView('login')}
+          onExplore={() => {
+            const el = document.getElementById('features');
+            if (el) el.scrollIntoView({ behavior: 'smooth' });
+          }}
+        />
+      );
+    }
+    return <AuthPage initialMode={authView} onBack={() => setAuthView(null)} />;
+  }
 
   return (
     <div className="app-shell">
