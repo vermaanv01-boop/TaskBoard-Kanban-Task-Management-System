@@ -1,4 +1,4 @@
-﻿import { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 
 const FEATURES = [
   {
@@ -147,8 +147,8 @@ export default function LandingPage({ onGetStarted, onLogin, onExplore }) {
 
           <nav className={`lp-nav-links${menuOpen ? ' is-open' : ''}`} aria-label="Primary">
             <button className="lp-nav-link" onClick={() => goTo('features')}>Features</button>
-            <button className="lp-nav-link" onClick={() => goTo('showcase')}>Product</button>
-            <button className="lp-nav-link" onClick={() => goTo('benefits')}>Why TaskBoard</button>
+            <button className="lp-nav-link" onClick={() => goTo('showcase')}>Resources</button>
+            <button className="lp-nav-link" onClick={() => goTo('pricing')}>Pricing</button>
             <div className="lp-nav-actions">
               <button className="btn btn-ghost lp-btn-ghost" onClick={() => navAction(onLogin)}>Log in</button>
               <button className="btn btn-primary lp-btn-primary" onClick={() => navAction(onGetStarted)}>Get Started</button>
