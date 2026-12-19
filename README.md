@@ -1,4 +1,4 @@
-# TaskBoard – Kanban Task Management System
+﻿# TaskBoard â€“ Kanban Task Management System
 
 A full-stack Kanban board built with React, Node.js/Express and SQLite. Users can
 create boards, invite members, organise work in columns and task cards, assign
@@ -33,23 +33,23 @@ between columns with persistence.
 
 ```text
 .
-├── client/                 React app (Vite)
-│   └── src/
-│       ├── components/     Auth, boards, columns, task modal, members, tags
-│       ├── context/        Auth and theme providers
-│       ├── utils/          Overdue-date helper
-│       └── api.js          Fetch API helper
-├── server/
-│   ├── routes/             auth, boards, tasks, comments
-│   ├── test/               Node test suites
-│   ├── test-utils/         Test server/database harness
-│   ├── db.js               Schema bootstrap and migrations
-│   ├── ownership.js        Membership/authorization helpers
-│   └── auth.js             JWT middleware
-├── docs/                   API, ER diagram, ordering, Postman, screenshots
-├── schema.sql              Full database schema
-├── seed.sql                Demo users, board, columns, 10 tasks, labels, comment
-└── README.md
+â”œâ”€â”€ client/                 React app (Vite)
+â”‚   â””â”€â”€ src/
+â”‚       â”œâ”€â”€ components/     Auth, boards, columns, task modal, members, tags
+â”‚       â”œâ”€â”€ context/        Auth and theme providers
+â”‚       â”œâ”€â”€ utils/          Overdue-date helper
+â”‚       â””â”€â”€ api.js          Fetch API helper
+â”œâ”€â”€ server/
+â”‚   â”œâ”€â”€ routes/             auth, boards, tasks, comments
+â”‚   â”œâ”€â”€ test/               Node test suites
+â”‚   â”œâ”€â”€ test-utils/         Test server/database harness
+â”‚   â”œâ”€â”€ db.js               Schema bootstrap and migrations
+â”‚   â”œâ”€â”€ ownership.js        Membership/authorization helpers
+â”‚   â””â”€â”€ auth.js             JWT middleware
+â”œâ”€â”€ docs/                   API, ER diagram, ordering, Postman, screenshots
+â”œâ”€â”€ schema.sql              Full database schema
+â”œâ”€â”€ seed.sql                Demo users, board, columns, 10 tasks, labels, comment
+â””â”€â”€ README.md
 ```
 
 ## Setup
@@ -200,13 +200,17 @@ in the ordering document).
 
 ## Screenshots
 
-| Login | Dashboard |
-| ----- | --------- |
-| ![Login screen](docs/screenshots/login.png) | ![Dashboard](docs/screenshots/dashboard.png) |
+| Landing page | Login | Register |
+| ------------ | ----- | -------- |
+| ![Landing page](docs/screenshots/landing-page.png) | ![Login](docs/screenshots/login.png) | ![Register](docs/screenshots/register.png) |
 
-| Board view | Task modal |
-| ---------- | ---------- |
-| ![Board](docs/screenshots/board.png) | ![Task modal with comments](docs/screenshots/task-modal.png) |
+| Dashboard | Create board | Board view |
+| --------- | ------------ | ---------- |
+| ![Dashboard](docs/screenshots/dashboard.png) | ![Create board](docs/screenshots/create-board.png) | ![Board](docs/screenshots/board.png) |
+
+| Task modal | Create task | Board settings | Search & filter |
+| ---------- | ----------- | -------------- | --------------- |
+| ![Task modal](docs/screenshots/task-modal.png) | ![Create task](docs/screenshots/create-task.png) | ![Board settings / members](docs/screenshots/board-settings.png) | ![Search and filter](docs/screenshots/search-filter.png) |
 
 ## Manual verification checklist
 
@@ -223,3 +227,4 @@ in the ordering document).
    overdue state; move it to Done and confirm the red state disappears immediately.
 9. As a non-member, verify direct board API requests return `404`; as a member,
    verify owner-only actions return `403`.
+
